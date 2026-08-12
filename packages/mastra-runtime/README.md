@@ -11,12 +11,20 @@ workflow steps, and staged envelopes are not package entrypoints.
 
 ## Runtime boundary
 
-`createSolutionArchitectRuntime` requires an AI SDK `LanguageModel` and accepts
-optional per-role model overrides. The caller owns provider selection and
-credentials; this package does not resolve providers or persist keys. Callers
-may inject a read-only capability-research service. Without one, the runtime
-uses a conservative in-memory demo catalog that reads no environment variables
-and makes no network requests.
+`runSolutionArchitect` is the complete request-to-result boundary. It validates
+the frozen request contract, resolves configured model candidates through
+`@repo/model-registry`, and runs a fresh workflow for each eligible fallback.
+Fallback is limited to agent execution failures; invalid output and other
+workflow failures stop immediately. Request credentials take precedence in the
+registry and are never persisted or included in result traces.
+
+`createSolutionArchitectRunner` exposes typed dependency injection for isolated
+tests and controlled environments. `createSolutionArchitectRuntime` remains the
+lower-level factory for callers that already own an AI SDK `LanguageModel`; it
+also accepts optional per-role model overrides. Callers may inject a read-only
+capability-research service. Without one, the runtime uses a conservative
+in-memory demo catalog that reads no environment variables and makes no network
+requests.
 
 Every agent has zero model retries and requests strict structured output with
 automatic JSON prompt injection. Each stage defensively validates its result
@@ -30,5 +38,6 @@ and tool use is bounded to four model steps per agent invocation. Consequential
 action drafts are normalized into an `approval_required` result; the runtime
 never executes, suspends, or resumes those actions. Each result includes
 isolated per-run token usage and a minimal trace without prompts or report
-content. The runtime does not estimate cost or implement model fallbacks or
-evals.
+content. The outer runner aggregates token usage across attempted candidates,
+records wall-clock duration, and emits safe model request, response, error, and
+fallback events. The runtime does not estimate cost or implement evals.
