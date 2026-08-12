@@ -1,5 +1,5 @@
 {
-  "name": "@repo/ui",
+  "name": "@repo/ai",
   "version": "0.0.0",
   "private": true,
   "exports": {
@@ -11,18 +11,26 @@
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@tailwindcss/postcss": "^4",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
     "@types/node": "^22.15.3",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "catalog:",
     "eslint": "^9.39.1",
+    "jsdom": "catalog:",
     "tailwindcss": "^4",
-    "typescript": "5.9.2"
+    "typescript": "5.9.2",
+    "vitest": "catalog:"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.4",

@@ -1,6 +1,6 @@
 import Image from "next/image";
-import { Badge } from "@repo/ui/components/badge";
-import { Button } from "@repo/ui/components/button";
+import { Badge } from "@repo/ai/components/badge";
+import { Button } from "@repo/ai/components/button";
 import {
   Card,
   CardContent,
@@ -8,7 +8,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@repo/ui/components/card";
+} from "@repo/ai/components/card";
 
 export default function Home() {
   return (
@@ -43,7 +43,7 @@ export default function Home() {
             <CardDescription>
               These components are imported from{" "}
               <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
-                @repo/ui
+                @repo/ai
               </code>{" "}
               and styled with Tailwind CSS v4 design tokens.
             </CardDescription>
