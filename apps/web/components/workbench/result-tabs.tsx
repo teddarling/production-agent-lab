@@ -9,6 +9,7 @@ import {
   TabsTrigger,
 } from "@repo/ai/components/tabs";
 
+import { TraceViewer } from "@/components/workbench/trace-viewer";
 import { WorkflowGraph } from "@/components/workbench/workflow-graph";
 import { workbenchContent } from "@/lib/workbench-content";
 
@@ -40,6 +41,8 @@ export function ResultTabs({ result, trace }: ResultTabsProps) {
             </pre>
           ) : tab.id === "graph" && trace.length > 0 ? (
             <WorkflowGraph trace={trace} />
+          ) : tab.id === "trace" && trace.length > 0 ? (
+            <TraceViewer trace={trace} />
           ) : (
             <EmptyState
               title={tab.emptyTitle}

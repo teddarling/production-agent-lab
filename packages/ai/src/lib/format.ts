@@ -28,3 +28,27 @@ export function formatDurationMs(ms: number): string {
 
   return `${String(minutes)}m ${String(seconds)}s`
 }
+
+const pad = (value: number, length: number): string =>
+  String(value).padStart(length, "0")
+
+/**
+ * UTC wall-clock time with millisecond precision (`HH:MM:SS.mmm`) for trace
+ * rows. UTC getters keep the output deterministic regardless of the host
+ * timezone. Unparseable input is returned unchanged — honest degradation on a
+ * debugging surface.
+ */
+export function formatEventTimestamp(isoTimestamp: string): string {
+  const parsed = Date.parse(isoTimestamp)
+
+  if (Number.isNaN(parsed)) {
+    return isoTimestamp
+  }
+
+  const date = new Date(parsed)
+
+  return `${pad(date.getUTCHours(), 2)}:${pad(date.getUTCMinutes(), 2)}:${pad(
+    date.getUTCSeconds(),
+    2
+  )}.${pad(date.getUTCMilliseconds(), 3)}`
+}

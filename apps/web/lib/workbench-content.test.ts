@@ -196,3 +196,17 @@ describe("Milestone D — AC1: settings copy", () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Milestone G — AC15: the trace viewer copy block.
+// ---------------------------------------------------------------------------
+
+describe("Milestone G — AC15: trace copy", () => {
+  it("G-AC15: pins the trace block exactly, with no extra keys", () => {
+    expect(workbenchContent.trace).toEqual({
+      regionLabel: "Run trace",
+      listLabel: "Trace events",
+      fallbackBadge: "Fallback",
+    });
+  });
+});

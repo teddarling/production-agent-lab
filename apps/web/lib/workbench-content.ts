@@ -77,6 +77,11 @@ export interface WorkbenchContent {
     readonly fallbackBadge: string;
     readonly approvalStatusLabel: string;
   };
+  readonly trace: {
+    readonly regionLabel: string;
+    readonly listLabel: string;
+    readonly fallbackBadge: string;
+  };
   readonly settings: {
     readonly triggerLabel: string;
     readonly title: string;
@@ -160,6 +165,11 @@ export const workbenchContent: WorkbenchContent = {
     parallelCaption: "Runs in parallel",
     fallbackBadge: "Fallback",
     approvalStatusLabel: "Needs approval",
+  },
+  trace: {
+    regionLabel: "Run trace",
+    listLabel: "Trace events",
+    fallbackBadge: "Fallback",
   },
   settings: {
     triggerLabel: "API keys",
