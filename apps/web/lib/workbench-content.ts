@@ -59,6 +59,15 @@ export interface WorkbenchContent {
     readonly invalidResponse: RunErrorCopy;
     readonly unknown: RunErrorCopy;
   };
+  readonly settings: {
+    readonly triggerLabel: string;
+    readonly title: string;
+    readonly description: string;
+    readonly persistenceNotice: string;
+    readonly closeLabel: string;
+    readonly clearAllButton: string;
+    readonly doneButton: string;
+  };
   readonly tabs: readonly WorkbenchTab[];
 }
 
@@ -112,6 +121,17 @@ export const workbenchContent: WorkbenchContent = {
       code: "unknown_error",
       message: "The run failed without error details.",
     },
+  },
+  settings: {
+    triggerLabel: "API keys",
+    title: "API keys",
+    description:
+      "Bring your own key. Keys are held in browser memory only and are cleared when the page reloads.",
+    persistenceNotice:
+      "API credentials are sent only with the execution request and are not persisted by the application.",
+    closeLabel: "Close settings",
+    clearAllButton: "Clear all keys",
+    doneButton: "Done",
   },
   tabs: [
     {

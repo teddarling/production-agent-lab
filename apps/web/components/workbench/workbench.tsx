@@ -7,7 +7,14 @@ import type { AgentRunRequest } from "@repo/contracts";
 import { BriefForm } from "@/components/workbench/brief-form";
 import { ConfigPanel } from "@/components/workbench/config-panel";
 import { ResultTabs } from "@/components/workbench/result-tabs";
+import { SettingsDrawer } from "@/components/workbench/settings-drawer";
 import { WorkbenchHeader } from "@/components/workbench/workbench-header";
+import {
+  configuredCount,
+  emptyCredentials,
+  toProviderCredentials,
+} from "@/lib/credentials";
+import type { CredentialsState } from "@/lib/credentials";
 import {
   initialStrategySelection,
   toRunConfig,
@@ -28,18 +35,32 @@ export function Workbench() {
     initialStrategySelection,
   );
 
+  const [credentials, setCredentials] =
+    useState<CredentialsState>(emptyCredentials);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   const isRunning = state.phase === "running";
 
   const handleRun = async () => {
     dispatch({ type: "RUN_STARTED" });
 
-    const request: AgentRunRequest = { brief, ...toRunConfig(selection) };
+    // The only place credentials leave React state, and only inside the
+    // request contract shape.
+    const creds = toProviderCredentials(credentials);
+    const request: AgentRunRequest = {
+      brief,
+      ...toRunConfig(selection),
+      ...(creds === undefined ? {} : { credentials: creds }),
+    };
     dispatch(await executeRun(request));
   };
 
   return (
     <div className="flex min-h-svh flex-col bg-background text-foreground">
-      <WorkbenchHeader />
+      <WorkbenchHeader
+        keyCount={configuredCount(credentials)}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
 
       <div className="flex flex-1 flex-col lg:flex-row">
         <ConfigPanel
@@ -61,6 +82,13 @@ export function Workbench() {
           <ResultTabs result={selectLatestResult(state)} />
         </main>
       </div>
+
+      <SettingsDrawer
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        credentials={credentials}
+        onCredentialsChange={setCredentials}
+      />
     </div>
   );
 }

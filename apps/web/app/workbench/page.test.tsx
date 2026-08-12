@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import WorkbenchPage, { metadata } from "@/app/workbench/page";
+import { CREDENTIAL_FIELDS } from "@/lib/credentials";
 import { MODELS, PROVIDERS, STRATEGY_PRESETS } from "@/lib/provider-config";
 import type { RoutingChain } from "@/lib/provider-config";
 import { agentRunResultSchema } from "@/lib/schemas";
@@ -742,5 +743,345 @@ describe("AC13: the JSON tab", () => {
     expect(text).toContain("runtime_not_integrated");
     expect(text).toContain(STUB_ERROR_MESSAGE);
     expect(within(panel).queryByText("No run payload yet")).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Milestone D — AC9–AC17: the BYOK settings drawer, rendered through the page.
+// Numbering restarts per milestone; these are Milestone D's criteria. The
+// Milestone B/C blocks above are unchanged and must keep passing.
+// ---------------------------------------------------------------------------
+
+const KEYS_TRIGGER_NAME = "API keys";
+const PERSISTENCE_NOTICE =
+  "API credentials are sent only with the execution request and are not persisted by the application.";
+
+const EXPECTED_KEY_LABELS = [
+  "OpenAI API key",
+  "Anthropic API key",
+  "Google API key",
+  "xAI API key",
+  "OpenRouter API key",
+] as const;
+
+const keysTrigger = () =>
+  screen.getByRole("button", { name: KEYS_TRIGGER_NAME });
+
+const settingsDrawer = () => screen.getByRole("dialog");
+
+const openSettings = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(keysTrigger());
+  return settingsDrawer();
+};
+
+const keyInput = (label: string) =>
+  within(settingsDrawer()).getByLabelText(label);
+
+const triggerBadgeDigits = () =>
+  within(keysTrigger()).queryByText(/^\d+$/);
+
+const typeBrief = async (
+  user: ReturnType<typeof userEvent.setup>,
+  brief: string,
+) => {
+  await user.type(
+    screen.getByRole("textbox", { name: workbenchContent.brief.label }),
+    brief,
+  );
+};
+
+describe("Milestone D — AC9: opening the settings drawer", () => {
+  it("AC9: the banner has an 'API keys' button and no dialog is open initially", () => {
+    render(<WorkbenchPage />);
+
+    const banner = screen.getByRole("banner");
+    expect(
+      within(banner).getByRole("button", { name: KEYS_TRIGGER_NAME }),
+    ).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("AC9: the trigger label matches the pinned settings copy", () => {
+    render(<WorkbenchPage />);
+
+    expect(keysTrigger()).toHaveAccessibleName(
+      workbenchContent.settings.triggerLabel,
+    );
+  });
+
+  it("AC9: clicking the trigger opens a dialog named 'API keys' with the description and notice", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+
+    const drawer = await openSettings(user);
+
+    expect(drawer).toHaveAccessibleName(KEYS_TRIGGER_NAME);
+    expect(
+      within(drawer).getByText(workbenchContent.settings.description),
+    ).toBeVisible();
+
+    const note = within(drawer).getByRole("note");
+    expect(note.textContent).toBe(PERSISTENCE_NOTICE);
+    expect(workbenchContent.settings.persistenceNotice).toBe(
+      PERSISTENCE_NOTICE,
+    );
+  });
+});
+
+describe("Milestone D — AC10: the five provider key fields", () => {
+  it("AC10: renders exactly five masked, empty inputs with the pinned placeholders", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+
+    const drawer = await openSettings(user);
+
+    expect(CREDENTIAL_FIELDS.map((field) => field.label)).toEqual([
+      ...EXPECTED_KEY_LABELS,
+    ]);
+    expect(drawer.querySelectorAll("input")).toHaveLength(5);
+
+    for (const field of CREDENTIAL_FIELDS) {
+      const input = within(drawer).getByLabelText(field.label);
+      expect(input).toHaveAttribute("type", "password");
+      expect(input).toHaveValue("");
+      expect(input).toHaveAttribute("placeholder", field.placeholder);
+    }
+  });
+
+  it("AC10: the fields appear in the CREDENTIAL_FIELDS DOM order", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+
+    const drawer = await openSettings(user);
+    const inputs = CREDENTIAL_FIELDS.map((field) =>
+      within(drawer).getByLabelText(field.label),
+    );
+
+    inputs.forEach((input, index) => {
+      const previous = inputs[index - 1];
+      if (previous === undefined) {
+        return;
+      }
+      expect(
+        previous.compareDocumentPosition(input) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeGreaterThan(0);
+    });
+  });
+});
+
+describe("Milestone D — AC11: per-field reveal toggle", () => {
+  it("AC11: revealing Anthropic leaves the other four masked and renames the toggle", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+
+    const drawer = await openSettings(user);
+    await user.click(
+      within(drawer).getByRole("button", { name: "Show Anthropic API key" }),
+    );
+
+    expect(keyInput("Anthropic API key")).toHaveAttribute("type", "text");
+    for (const label of EXPECTED_KEY_LABELS) {
+      if (label === "Anthropic API key") {
+        continue;
+      }
+      expect(keyInput(label)).toHaveAttribute("type", "password");
+    }
+
+    expect(
+      within(settingsDrawer()).getByRole("button", {
+        name: "Hide Anthropic API key",
+      }),
+    ).toBeVisible();
+    expect(
+      within(settingsDrawer()).queryByRole("button", {
+        name: "Show Anthropic API key",
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("Milestone D — AC12: key values survive close and reopen", () => {
+  it("AC12: the trigger badge counts configured keys and values persist across reopen", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+
+    expect(triggerBadgeDigits()).toBeNull();
+
+    await openSettings(user);
+    await user.type(keyInput("OpenAI API key"), "sk-openai");
+    await user.type(keyInput("Anthropic API key"), "sk-ant");
+
+    await user.click(
+      within(settingsDrawer()).getByRole("button", {
+        name: workbenchContent.settings.doneButton,
+      }),
+    );
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(keysTrigger()).getByText("2")).toBeVisible();
+    expect(keysTrigger()).toHaveAccessibleName(KEYS_TRIGGER_NAME);
+
+    await openSettings(user);
+
+    expect(keyInput("OpenAI API key")).toHaveValue("sk-openai");
+    expect(keyInput("Anthropic API key")).toHaveValue("sk-ant");
+    expect(keyInput("OpenAI API key")).toHaveAttribute("type", "password");
+    expect(keyInput("Anthropic API key")).toHaveAttribute("type", "password");
+  });
+});
+
+describe("Milestone D — AC13: clear all keys", () => {
+  it("AC13: is disabled with no keys, clears every field, and drops the badge", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+
+    await openSettings(user);
+    const clearButton = () =>
+      within(settingsDrawer()).getByRole("button", {
+        name: workbenchContent.settings.clearAllButton,
+      });
+
+    expect(clearButton()).toBeDisabled();
+
+    await user.type(keyInput("Google API key"), "AIza-test");
+    expect(clearButton()).toBeEnabled();
+
+    await user.click(clearButton());
+
+    expect(screen.getByRole("dialog")).toBeVisible();
+    for (const label of EXPECTED_KEY_LABELS) {
+      expect(keyInput(label)).toHaveValue("");
+    }
+    expect(clearButton()).toBeDisabled();
+
+    await user.click(
+      within(settingsDrawer()).getByRole("button", {
+        name: workbenchContent.settings.doneButton,
+      }),
+    );
+
+    expect(triggerBadgeDigits()).toBeNull();
+  });
+});
+
+describe("Milestone D — AC14: run payload with credentials", () => {
+  it("AC14: posts trimmed credentials for only the configured providers", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetchResolving(failedFixture);
+
+    render(<WorkbenchPage />);
+
+    await openSettings(user);
+    await user.type(keyInput("OpenAI API key"), "  sk-test-openai  ");
+    await user.type(keyInput("Anthropic API key"), "sk-ant-test");
+    await user.click(
+      within(settingsDrawer()).getByRole("button", {
+        name: workbenchContent.settings.doneButton,
+      }),
+    );
+
+    const brief = "Peak Ridge Roofing needs an intake workflow.";
+    await typeBrief(user, brief);
+    await user.click(
+      screen.getByRole("button", { name: workbenchContent.brief.runButton }),
+    );
+    await screen.findByRole("alert");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+
+    expect(body.credentials).toEqual({
+      openai: "sk-test-openai",
+      anthropic: "sk-ant-test",
+    });
+    expect(body).toEqual({
+      brief,
+      strategy: "balanced",
+      credentials: {
+        openai: "sk-test-openai",
+        anthropic: "sk-ant-test",
+      },
+    });
+  });
+});
+
+describe("Milestone D — AC15: run payload without credentials", () => {
+  it("AC15: omits the credentials property entirely when no key is configured", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetchResolving(failedFixture);
+
+    render(<WorkbenchPage />);
+
+    const brief = "Peak Ridge Roofing needs an intake workflow.";
+    await typeBrief(user, brief);
+    await user.click(
+      screen.getByRole("button", { name: workbenchContent.brief.runButton }),
+    );
+    await screen.findByRole("alert");
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+
+    expect(body).toEqual({ brief, strategy: "balanced" });
+    expect("credentials" in body).toBe(false);
+  });
+});
+
+describe("Milestone D — AC16: storage isolation", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("AC16: the whole BYOK flow never writes to web storage or cookies", async () => {
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+    const user = userEvent.setup();
+    stubFetchResolving(failedFixture);
+
+    render(<WorkbenchPage />);
+
+    await openSettings(user);
+    await user.type(keyInput("OpenAI API key"), "sk-secret-openai");
+    await user.type(keyInput("xAI API key"), "xai-secret");
+    await user.click(
+      within(settingsDrawer()).getByRole("button", {
+        name: workbenchContent.settings.doneButton,
+      }),
+    );
+
+    await typeBrief(user, "A brief.");
+    await user.click(
+      screen.getByRole("button", { name: workbenchContent.brief.runButton }),
+    );
+    await screen.findByRole("alert");
+
+    expect(setItemSpy).not.toHaveBeenCalled();
+    expect(document.cookie).toBe("");
+  });
+});
+
+describe("Milestone D — AC17: Escape closes the drawer without losing keys", () => {
+  it("AC17: Escape removes the dialog and reopening still shows the typed values", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+
+    await openSettings(user);
+    await user.type(keyInput("OpenRouter API key"), "sk-or-test");
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(keysTrigger()).toBeVisible();
+
+    await openSettings(user);
+
+    expect(keyInput("OpenRouter API key")).toHaveValue("sk-or-test");
   });
 });

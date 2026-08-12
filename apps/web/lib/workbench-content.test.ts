@@ -160,3 +160,39 @@ describe("AC1: tab definitions", () => {
     ).toEqual([...EXPECTED_TABS]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Milestone D — AC1: the BYOK settings copy. Numbering restarts per milestone;
+// this block is Milestone D's AC1, not Milestone B's.
+// ---------------------------------------------------------------------------
+
+describe("Milestone D — AC1: settings copy", () => {
+  it("AC1: pins the settings block exactly, with no extra keys", () => {
+    expect(workbenchContent.settings).toEqual({
+      triggerLabel: "API keys",
+      title: "API keys",
+      description:
+        "Bring your own key. Keys are held in browser memory only and are cleared when the page reloads.",
+      persistenceNotice:
+        "API credentials are sent only with the execution request and are not persisted by the application.",
+      closeLabel: "Close settings",
+      clearAllButton: "Clear all keys",
+      doneButton: "Done",
+    });
+  });
+
+  it("AC1: exposes exactly the seven pinned string members", () => {
+    expect(Object.keys(workbenchContent.settings).sort()).toEqual([
+      "clearAllButton",
+      "closeLabel",
+      "description",
+      "doneButton",
+      "persistenceNotice",
+      "title",
+      "triggerLabel",
+    ]);
+    for (const value of Object.values(workbenchContent.settings)) {
+      expect(typeof value).toBe("string");
+    }
+  });
+});
