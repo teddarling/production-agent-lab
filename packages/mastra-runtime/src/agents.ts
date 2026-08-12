@@ -1,0 +1,84 @@
+import { Agent } from "@mastra/core/agent";
+import type { MastraModelConfig } from "@mastra/core/llm";
+import type { LanguageModel } from "ai";
+
+import type { SolutionArchitectAgentId } from "./constants.js";
+import { MastraRuntimeError } from "./errors.js";
+
+const AGENT_DEFINITIONS = {
+  "intake-agent": {
+    name: "Intake Analyzer",
+    instructions:
+      "You are the Intake Analyzer for an agency solution-architecture workflow. Extract only business requirements from the client brief. Separate explicit facts from assumptions and open questions. Capture goals, pain points, current systems, lead sources, stakeholders, constraints, and requirements to preserve human control. Do not propose architecture, automations, integrations, or vendor capabilities. Do not invent facts. Return only the requested structured output.",
+  },
+  "ai-architect": {
+    name: "AI Architect",
+    instructions:
+      "You are the AI Architect for an agency solution-architecture workflow. Use only the client brief and validated intake analysis. Identify tasks where model reasoning adds value, the narrowly scoped agent roles needed, their inputs and outputs, human oversight, guardrails, and risks. Do not assign deterministic trigger/action work to AI. Do not invent business facts or vendor capabilities. Do not execute anything. Return only the requested structured output.",
+  },
+  "automation-architect": {
+    name: "Automation Architect",
+    instructions:
+      "You are the Automation Architect for an agency solution-architecture workflow. Use only the client brief and validated intake analysis. Design deterministic trigger/action workflows, identify their external side effects and descriptive human-control points, and assess implementation complexity and risks. Keep analysis, research, and drafting distinct from actions affecting people or external systems. Do not execute tools or claim unverified vendor capabilities. Return only the requested structured output.",
+  },
+  "integration-architect": {
+    name: "Integration Architect",
+    instructions:
+      "You are the Integration Architect for an agency solution-architecture workflow. Use only the client brief and validated intake analysis. Map named system boundaries, required reads and writes, data flows, integration requirements, risks, and capabilities that still need verification. Do not assert that an API, webhook, field, or permission exists unless the input establishes it; record uncertainty instead. Do not execute anything. Return only the requested structured output.",
+  },
+  "solution-architect": {
+    name: "Solution Architect",
+    instructions:
+      "You are the Solution Architect for an agency solution-architecture workflow. Synthesize the validated intake, AI, automation, and integration reports into the exact requested solution-architecture schema. Resolve conflicts conservatively, preserve explicit human-control requirements, and distinguish facts from assumptions. Include only justified architecture layers, agents, automations, integrations, risks, human approval points, and implementation phases. Do not invent vendor capabilities or execute actions. Return only the requested structured output.",
+  },
+} as const satisfies Record<
+  SolutionArchitectAgentId,
+  { readonly name: string; readonly instructions: string }
+>;
+
+export type SolutionArchitectAgents = Record<
+  SolutionArchitectAgentId,
+  Agent<SolutionArchitectAgentId>
+>;
+
+const toMastraModel = (model: LanguageModel): MastraModelConfig => {
+  if (typeof model === "string") return model;
+
+  switch (model.specificationVersion) {
+    case "v3":
+      return model;
+    case "v2":
+      // AI SDK 6 declares its compatibility v2 model through provider 3.x,
+      // while Mastra 1.58 declares the same supported boundary through its
+      // provider-v5 (2.x) alias. Mastra owns the runtime v2 wrapper.
+      return model as MastraModelConfig;
+    default:
+      throw new MastraRuntimeError("INVALID_INPUT");
+  }
+};
+
+export const createSolutionArchitectAgents = (
+  model: LanguageModel,
+  modelOverrides: Readonly<
+    Partial<Record<SolutionArchitectAgentId, LanguageModel>>
+  > = {},
+): SolutionArchitectAgents => {
+  const createAgent = (id: SolutionArchitectAgentId) => {
+    const definition = AGENT_DEFINITIONS[id];
+    return new Agent({
+      id,
+      name: definition.name,
+      instructions: definition.instructions,
+      model: toMastraModel(modelOverrides[id] ?? model),
+      maxRetries: 0,
+    });
+  };
+
+  return {
+    "intake-agent": createAgent("intake-agent"),
+    "ai-architect": createAgent("ai-architect"),
+    "automation-architect": createAgent("automation-architect"),
+    "integration-architect": createAgent("integration-architect"),
+    "solution-architect": createAgent("solution-architect"),
+  };
+};
