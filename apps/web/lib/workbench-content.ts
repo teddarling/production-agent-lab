@@ -59,6 +59,17 @@ export interface WorkbenchContent {
     readonly invalidResponse: RunErrorCopy;
     readonly unknown: RunErrorCopy;
   };
+  readonly demo: {
+    readonly tryButton: string;
+    readonly panelHeading: string;
+    readonly playingNotice: string;
+    readonly progressLabel: string;
+    readonly feedLabel: string;
+    readonly playingPill: string;
+    readonly finishedPill: string;
+    readonly finishedNotice: string;
+    readonly runLiveButton: string;
+  };
   readonly settings: {
     readonly triggerLabel: string;
     readonly title: string;
@@ -121,6 +132,19 @@ export const workbenchContent: WorkbenchContent = {
       code: "unknown_error",
       message: "The run failed without error details.",
     },
+  },
+  demo: {
+    tryButton: "Try Recorded Demo",
+    panelHeading: "Recorded demo",
+    playingNotice:
+      "Replaying a recorded run of the Agency Solution Architect scenario. No API key required.",
+    progressLabel: "Demo playback progress",
+    feedLabel: "Demo event feed",
+    playingPill: "Replaying",
+    finishedPill: "Recorded",
+    finishedNotice:
+      "Demo complete. The tabs below show the recorded run exactly as a live run would.",
+    runLiveButton: "Run Live With Your API Key",
   },
   settings: {
     triggerLabel: "API keys",

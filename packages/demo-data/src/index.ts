@@ -1,5 +1,7 @@
 import type { AgentRunResult, EvalSummary } from "@repo/contracts";
 
+import { roofingDemoRun } from "./roofing-run";
+
 /**
  * A recorded workbench run, replayable without any provider API key.
  * Populated in Milestone E (demo mode).
@@ -12,4 +14,6 @@ export interface RecordedRun {
   evalSummary?: EvalSummary;
 }
 
-export const recordedRuns: ReadonlyArray<RecordedRun> = [];
+export { roofingDemoRun };
+
+export const recordedRuns: ReadonlyArray<RecordedRun> = [roofingDemoRun];

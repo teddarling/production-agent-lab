@@ -3,9 +3,11 @@
 import { useReducer, useState } from "react";
 
 import type { AgentRunRequest } from "@repo/contracts";
+import { roofingDemoRun } from "@repo/demo-data";
 
 import { BriefForm } from "@/components/workbench/brief-form";
 import { ConfigPanel } from "@/components/workbench/config-panel";
+import { DemoPanel } from "@/components/workbench/demo-panel";
 import { ResultTabs } from "@/components/workbench/result-tabs";
 import { SettingsDrawer } from "@/components/workbench/settings-drawer";
 import { WorkbenchHeader } from "@/components/workbench/workbench-header";
@@ -26,6 +28,7 @@ import {
   runReducer,
   selectLatestResult,
 } from "@/lib/run-machine";
+import { useDemoPlayback } from "@/lib/use-demo-playback";
 import { workbenchContent } from "@/lib/workbench-content";
 
 export function Workbench() {
@@ -41,7 +44,20 @@ export function Workbench() {
 
   const isRunning = state.phase === "running";
 
+  const demo = useDemoPlayback(roofingDemoRun, {
+    onFinished: (result) => {
+      dispatch({ type: "RUN_RESOLVED", result });
+    },
+  });
+
+  const handleTryDemo = () => {
+    setBrief(roofingDemoRun.brief);
+    dispatch({ type: "RUN_STARTED" });
+    demo.start();
+  };
+
   const handleRun = async () => {
+    demo.reset();
     dispatch({ type: "RUN_STARTED" });
 
     // The only place credentials leave React state, and only inside the
@@ -74,10 +90,16 @@ export function Workbench() {
             brief={brief}
             onBriefChange={setBrief}
             onUseExample={() => setBrief(workbenchContent.scenario.exampleBrief)}
+            onTryDemo={handleTryDemo}
             onRun={() => {
               void handleRun();
             }}
             state={state}
+          />
+          <DemoPanel
+            demo={demo.state}
+            trace={roofingDemoRun.result.trace}
+            onRunLive={() => setSettingsOpen(true)}
           />
           <ResultTabs result={selectLatestResult(state)} />
         </main>

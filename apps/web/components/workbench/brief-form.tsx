@@ -11,7 +11,12 @@ import { Textarea } from "@repo/ai/components/textarea";
 import type { RunState } from "@/lib/run-machine";
 import { workbenchContent } from "@/lib/workbench-content";
 
-const { brief: briefCopy, errors, status: statusCopy } = workbenchContent;
+const {
+  brief: briefCopy,
+  demo: demoCopy,
+  errors,
+  status: statusCopy,
+} = workbenchContent;
 
 const statusView: Record<
   RunState["phase"],
@@ -28,6 +33,7 @@ export interface BriefFormProps {
   brief: string;
   onBriefChange: (brief: string) => void;
   onUseExample: () => void;
+  onTryDemo: () => void;
   onRun: () => void;
   state: RunState;
 }
@@ -36,6 +42,7 @@ export function BriefForm({
   brief,
   onBriefChange,
   onUseExample,
+  onTryDemo,
   onRun,
   state,
 }: BriefFormProps) {
@@ -72,6 +79,15 @@ export function BriefForm({
           onClick={onUseExample}
         >
           {briefCopy.exampleButton}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onTryDemo}
+          disabled={isRunning}
+        >
+          {demoCopy.tryButton}
         </Button>
         <div role="status" className="ml-auto">
           <StatusPill status={view.pill} label={view.label} />
