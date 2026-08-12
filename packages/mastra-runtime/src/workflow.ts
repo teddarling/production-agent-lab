@@ -24,17 +24,13 @@ const IntakeEnvelopeSchema = z
   })
   .strict();
 
-const AiEnvelopeSchema = IntakeEnvelopeSchema.extend({
-  ai: AiArchitectureReportSchema,
-}).strict();
-
-const AutomationEnvelopeSchema = AiEnvelopeSchema.extend({
-  automation: AutomationArchitectureReportSchema,
-}).strict();
-
-const IntegrationEnvelopeSchema = AutomationEnvelopeSchema.extend({
-  integration: IntegrationArchitectureReportSchema,
-}).strict();
+const SpecialistReportsSchema = z
+  .object({
+    "design-ai-architecture": AiArchitectureReportSchema,
+    "design-automation-architecture": AutomationArchitectureReportSchema,
+    "design-integration-architecture": IntegrationArchitectureReportSchema,
+  })
+  .strict();
 
 const promptWithReports = (
   brief: string,
@@ -108,10 +104,9 @@ export const createSolutionArchitectWorkflow = (
   const aiStep = createStep({
     id: "design-ai-architecture",
     inputSchema: IntakeEnvelopeSchema,
-    outputSchema: AiEnvelopeSchema,
-    execute: async ({ inputData }) => ({
-      ...inputData,
-      ai: await generateStructured(
+    outputSchema: AiArchitectureReportSchema,
+    execute: async ({ inputData }) =>
+      generateStructured(
         agents,
         "ai-architect",
         promptWithReports(inputData.brief, {
@@ -119,16 +114,14 @@ export const createSolutionArchitectWorkflow = (
         }),
         AiArchitectureReportSchema,
       ),
-    }),
   });
 
   const automationStep = createStep({
     id: "design-automation-architecture",
-    inputSchema: AiEnvelopeSchema,
-    outputSchema: AutomationEnvelopeSchema,
-    execute: async ({ inputData }) => ({
-      ...inputData,
-      automation: await generateStructured(
+    inputSchema: IntakeEnvelopeSchema,
+    outputSchema: AutomationArchitectureReportSchema,
+    execute: async ({ inputData }) =>
+      generateStructured(
         agents,
         "automation-architect",
         promptWithReports(inputData.brief, {
@@ -136,16 +129,14 @@ export const createSolutionArchitectWorkflow = (
         }),
         AutomationArchitectureReportSchema,
       ),
-    }),
   });
 
   const integrationStep = createStep({
     id: "design-integration-architecture",
-    inputSchema: AutomationEnvelopeSchema,
-    outputSchema: IntegrationEnvelopeSchema,
-    execute: async ({ inputData }) => ({
-      ...inputData,
-      integration: await generateStructured(
+    inputSchema: IntakeEnvelopeSchema,
+    outputSchema: IntegrationArchitectureReportSchema,
+    execute: async ({ inputData }) =>
+      generateStructured(
         agents,
         "integration-architect",
         promptWithReports(inputData.brief, {
@@ -153,25 +144,29 @@ export const createSolutionArchitectWorkflow = (
         }),
         IntegrationArchitectureReportSchema,
       ),
-    }),
   });
 
   const synthesisStep = createStep({
     id: "synthesize-solution-architecture",
-    inputSchema: IntegrationEnvelopeSchema,
+    inputSchema: SpecialistReportsSchema,
     outputSchema: SolutionArchitectureSchema,
-    execute: async ({ inputData }) =>
-      generateStructured(
+    execute: async ({ inputData, getStepResult }) => {
+      const { brief, intake } = getStepResult(intakeStep);
+
+      return generateStructured(
         agents,
         "solution-architect",
-        promptWithReports(inputData.brief, {
-          "Validated intake analysis": inputData.intake,
-          "AI architecture report": inputData.ai,
-          "Automation architecture report": inputData.automation,
-          "Integration architecture report": inputData.integration,
+        promptWithReports(brief, {
+          "Validated intake analysis": intake,
+          "AI architecture report": inputData["design-ai-architecture"],
+          "Automation architecture report":
+            inputData["design-automation-architecture"],
+          "Integration architecture report":
+            inputData["design-integration-architecture"],
         }),
         SolutionArchitectureSchema,
-      ),
+      );
+    },
   });
 
   return createWorkflow({
@@ -180,9 +175,7 @@ export const createSolutionArchitectWorkflow = (
     outputSchema: SolutionArchitectureSchema,
   })
     .then(intakeStep)
-    .then(aiStep)
-    .then(automationStep)
-    .then(integrationStep)
+    .parallel([aiStep, automationStep, integrationStep])
     .then(synthesisStep)
     .commit();
 };

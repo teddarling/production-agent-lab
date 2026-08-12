@@ -2,8 +2,9 @@
 
 This package implements the deterministic Agency Solution Architect workflow on
 Mastra. It accepts a client brief, runs intake analysis, then AI, automation,
-and integration specialists sequentially, and finally synthesizes the validated
-reports into the frozen `SolutionArchitecture` contract.
+and integration specialists in parallel, and finally synthesizes the validated
+reports into the frozen `SolutionArchitecture` contract after every specialist
+finishes.
 
 Import the public API from `@repo/mastra-runtime`. Internal agent definitions,
 workflow steps, and staged envelopes are not package entrypoints.
@@ -19,6 +20,6 @@ automatic JSON prompt injection. Each stage defensively validates its result
 before the next stage runs. Public errors contain fixed messages and bounded
 agent/workflow/run identifiers without provider error details.
 
-Milestone B is deliberately sequential. It does not implement fallbacks,
-parallel execution, tools, approvals, traces, usage accounting, evals, or the
-final `AgentRunResult` application envelope.
+The workflow uses Mastra's native parallel graph for its read-only specialist
+analysis. It does not implement fallbacks, tools, approvals, traces, usage
+accounting, evals, or the final `AgentRunResult` application envelope.

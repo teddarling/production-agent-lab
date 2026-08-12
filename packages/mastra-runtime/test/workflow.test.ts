@@ -147,23 +147,15 @@ class MockLanguageModelV2 implements LanguageModelV2 {
   readonly supportedUrls = {};
   readonly doGenerateCalls: LanguageModelV2CallOptions[] = [];
 
-  private index = 0;
-
   constructor(
-    private readonly results: readonly Awaited<
-      ReturnType<LanguageModelV2["doGenerate"]>
-    >[],
+    private readonly generate: (
+      options: LanguageModelV2CallOptions,
+    ) => Awaited<ReturnType<LanguageModelV2["doGenerate"]>>,
   ) {}
 
   async doGenerate(options: LanguageModelV2CallOptions) {
     this.doGenerateCalls.push(options);
-    const result = this.results[this.index++];
-
-    if (result === undefined) {
-      throw new Error("Mock v2 model result fixture exhausted");
-    }
-
-    return result;
+    return this.generate(options);
   }
 
   doStream(): ReturnType<LanguageModelV2["doStream"]> {
@@ -179,6 +171,14 @@ const successResults = [
   modelResult(solutionArchitecture),
 ];
 
+const outputByAgentId = {
+  "intake-agent": intake,
+  "ai-architect": aiReport,
+  "automation-architect": automationReport,
+  "integration-architect": integrationReport,
+  "solution-architect": solutionArchitecture,
+} as const;
+
 const makeModel = (results: readonly ReturnType<typeof modelResult>[]) => {
   let index = 0;
 
@@ -193,6 +193,35 @@ const makeModel = (results: readonly ReturnType<typeof modelResult>[]) => {
       return result;
     },
   });
+};
+
+const agentIdForPrompt = (prompt: string): SolutionArchitectAgentId => {
+  const entry = Object.entries(instructions).find(([, value]) =>
+    prompt.includes(value),
+  );
+
+  if (entry === undefined) {
+    throw new Error("Mock model received an unrecognized agent prompt");
+  }
+
+  return entry[0] as SolutionArchitectAgentId;
+};
+
+const makePromptRoutingModel = () =>
+  new MockLanguageModelV3({
+    doGenerate: async (options) =>
+      modelResult(outputByAgentId[agentIdForPrompt(serializedCall(options))]),
+  });
+
+const deferred = <T = void>() => {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+
+  return { promise, resolve, reject };
 };
 
 const serializedCall = (call: LanguageModelV3CallOptions) =>
@@ -221,6 +250,21 @@ const expectRuntimeError = async (
   return error;
 };
 
+const requireNativeSpecialistParallel = (
+  runtime: ReturnType<typeof createSolutionArchitectRuntime>,
+) => {
+  const graph = runtime.mastra.getWorkflow(
+    SOLUTION_ARCHITECT_WORKFLOW_ID,
+  ).serializedStepGraph;
+
+  expect(graph[1]).toMatchObject({ type: "parallel" });
+  if (graph[1]?.type !== "parallel") {
+    throw new Error("Expected native parallel specialist graph entry");
+  }
+
+  return graph[1];
+};
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
@@ -242,6 +286,129 @@ describe("Mastra registration", () => {
     expect(workflow).toBeDefined();
     expect(workflow.id).toBe(SOLUTION_ARCHITECT_WORKFLOW_ID);
     expect(() => runtime.mastra.getWorkflow("unknown-workflow")).toThrow();
+  });
+
+  it("uses the native intake, parallel specialists, synthesis graph and joins all branches", async () => {
+    const callEvents: SolutionArchitectAgentId[] = [];
+    const intakeStarted = deferred();
+    const releaseIntake = deferred();
+    const intakeModel = new MockLanguageModelV3({
+      doGenerate: async () => {
+        callEvents.push("intake-agent");
+        intakeStarted.resolve();
+        await releaseIntake.promise;
+        return modelResult(intake);
+      },
+    });
+    const synthesisModel = new MockLanguageModelV3({
+      doGenerate: async () => {
+        callEvents.push("solution-architect");
+        return modelResult(solutionArchitecture);
+      },
+    });
+    const allSpecialistsStarted = deferred();
+    const started = new Set<SolutionArchitectAgentId>();
+    const releases = {
+      "ai-architect": deferred(),
+      "automation-architect": deferred(),
+      "integration-architect": deferred(),
+    };
+    const completions = {
+      "ai-architect": deferred(),
+      "automation-architect": deferred(),
+      "integration-architect": deferred(),
+    };
+    const specialistIds = [
+      "ai-architect",
+      "automation-architect",
+      "integration-architect",
+    ] as const;
+    const specialistModels = Object.fromEntries(
+      specialistIds.map((agentId) => [
+        agentId,
+        new MockLanguageModelV3({
+          doGenerate: async () => {
+            callEvents.push(agentId);
+            started.add(agentId);
+            if (started.size === specialistIds.length) {
+              allSpecialistsStarted.resolve();
+            }
+            await releases[agentId].promise;
+            completions[agentId].resolve();
+            return modelResult(outputByAgentId[agentId]);
+          },
+        }),
+      ]),
+    ) as Record<(typeof specialistIds)[number], MockLanguageModelV3>;
+    const runtime = createSolutionArchitectRuntime({
+      model: intakeModel,
+      modelOverrides: {
+        ...specialistModels,
+        "solution-architect": synthesisModel,
+      },
+    });
+    const workflow = runtime.mastra.getWorkflow(SOLUTION_ARCHITECT_WORKFLOW_ID);
+    const graph = workflow.serializedStepGraph;
+
+    expect(graph).toHaveLength(3);
+    expect(graph[0]).toMatchObject({
+      type: "step",
+      step: { id: "analyze-intake" },
+    });
+    const parallelEntry = requireNativeSpecialistParallel(runtime);
+    expect(
+      parallelEntry.steps.map((entry) =>
+        entry.type === "step" ? entry.step.id : entry.id,
+      ),
+    ).toEqual([
+      "design-ai-architecture",
+      "design-automation-architecture",
+      "design-integration-architecture",
+    ]);
+    expect(graph[2]).toMatchObject({
+      type: "step",
+      step: { id: "synthesize-solution-architecture" },
+    });
+
+    const fetchSpy = captureFetch();
+    const execution = runtime.execute({ brief });
+    await intakeStarted.promise;
+    for (const model of Object.values(specialistModels)) {
+      expect(model.doGenerateCalls).toHaveLength(0);
+    }
+    releaseIntake.resolve();
+    await allSpecialistsStarted.promise;
+    expect(started).toEqual(new Set(specialistIds));
+    expect(intakeModel.doGenerateCalls).toHaveLength(1);
+    expect(synthesisModel.doGenerateCalls).toHaveLength(0);
+
+    releases["automation-architect"].resolve();
+    await completions["automation-architect"].promise;
+    expect(synthesisModel.doGenerateCalls).toHaveLength(0);
+    releases["integration-architect"].resolve();
+    await completions["integration-architect"].promise;
+    expect(synthesisModel.doGenerateCalls).toHaveLength(0);
+    releases["ai-architect"].resolve();
+    await completions["ai-architect"].promise;
+
+    const result = await execution;
+    expect(synthesisModel.doGenerateCalls).toHaveLength(1);
+    expect(result).toEqual({
+      runId: result.runId,
+      status: "success",
+      output: solutionArchitecture,
+    });
+    expect(callEvents[0]).toBe("intake-agent");
+    expect(callEvents.at(-1)).toBe("solution-architect");
+    expect(new Set(callEvents.slice(1, -1))).toEqual(new Set(specialistIds));
+
+    const synthesisPrompt = serializedCall(synthesisModel.doGenerateCalls[0]!);
+    expect(synthesisPrompt).toContain(brief);
+    expect(synthesisPrompt).toContain("INTAKE_REPORT");
+    expect(synthesisPrompt).toContain("AI_REPORT");
+    expect(synthesisPrompt).toContain("AUTOMATION_REPORT");
+    expect(synthesisPrompt).toContain("INTEGRATION_REPORT");
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("configures zero retries on every registered agent", async () => {
@@ -272,13 +439,11 @@ describe("Mastra registration", () => {
 describe("deterministic workflow execution", () => {
   it("accepts an AI SDK v2 language model and executes the workflow", async () => {
     const fetchSpy = captureFetch();
-    const model = new MockLanguageModelV2([
-      modelV2Result(intake),
-      modelV2Result(aiReport),
-      modelV2Result(automationReport),
-      modelV2Result(integrationReport),
-      modelV2Result(solutionArchitecture),
-    ]);
+    const model = new MockLanguageModelV2((options) =>
+      modelV2Result(
+        outputByAgentId[agentIdForPrompt(JSON.stringify(options.prompt))],
+      ),
+    );
 
     const runtime = createSolutionArchitectRuntime({ model });
     expect(runtime.mastra.getAgent("intake-agent")).toBeDefined();
@@ -293,9 +458,9 @@ describe("deterministic workflow execution", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("executes five structured agent calls sequentially and returns only the public result", async () => {
+  it("executes five structured agent calls and returns only the public result", async () => {
     const fetchSpy = captureFetch();
-    const model = makeModel(successResults);
+    const model = makePromptRoutingModel();
     const runtime = createSolutionArchitectRuntime({ model });
 
     const result = await runtime.execute({ brief });
@@ -309,28 +474,37 @@ describe("deterministic workflow execution", () => {
   });
 
   it("applies each agent's exact instructions to its model call", async () => {
-    const model = makeModel(successResults);
+    const model = makePromptRoutingModel();
     const runtime = createSolutionArchitectRuntime({ model });
 
     await runtime.execute({ brief });
 
-    SOLUTION_ARCHITECT_AGENT_IDS.forEach((agentId, index) => {
-      expect(serializedCall(model.doGenerateCalls[index]!)).toContain(
-        instructions[agentId],
-      );
+    SOLUTION_ARCHITECT_AGENT_IDS.forEach((agentId) => {
+      expect(
+        model.doGenerateCalls.some((call) =>
+          serializedCall(call).includes(instructions[agentId]),
+        ),
+      ).toBe(true);
     });
   });
 
   it("keeps specialist prompts independent and gives synthesis every report", async () => {
-    const model = makeModel(successResults);
+    const model = makePromptRoutingModel();
     const runtime = createSolutionArchitectRuntime({ model });
 
     await runtime.execute({ brief });
 
-    const aiPrompt = serializedCall(model.doGenerateCalls[1]!);
-    const automationPrompt = serializedCall(model.doGenerateCalls[2]!);
-    const integrationPrompt = serializedCall(model.doGenerateCalls[3]!);
-    const synthesisPrompt = serializedCall(model.doGenerateCalls[4]!);
+    const promptFor = (agentId: SolutionArchitectAgentId) => {
+      const call = model.doGenerateCalls.find((candidate) =>
+        serializedCall(candidate).includes(instructions[agentId]),
+      );
+      if (call === undefined) throw new Error(`Missing ${agentId} model call`);
+      return serializedCall(call);
+    };
+    const aiPrompt = promptFor("ai-architect");
+    const automationPrompt = promptFor("automation-architect");
+    const integrationPrompt = promptFor("integration-architect");
+    const synthesisPrompt = promptFor("solution-architect");
 
     for (const specialistPrompt of [
       aiPrompt,
@@ -355,11 +529,7 @@ describe("deterministic workflow execution", () => {
   });
 
   it("uses role model overrides while retaining the default for other roles", async () => {
-    const defaultModel = makeModel([
-      modelResult(intake),
-      modelResult(automationReport),
-      modelResult(integrationReport),
-    ]);
+    const defaultModel = makePromptRoutingModel();
     const aiModel = makeModel([modelResult(aiReport)]);
     const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
     const runtime = createSolutionArchitectRuntime({
@@ -407,6 +577,130 @@ describe("safe failure behavior", () => {
       "intake-agent",
     );
     expect(model.doGenerateCalls).toHaveLength(1);
+  });
+
+  it("lets all specialists start but never synthesizes when one provider fails", async () => {
+    const sentinel = "fake-specialist-provider-secret-never-expose";
+    const intakeModel = makeModel([modelResult(intake)]);
+    const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
+    const allSpecialistsStarted = deferred();
+    const releaseSpecialists = deferred();
+    const started = new Set<SolutionArchitectAgentId>();
+    const specialistIds = [
+      "ai-architect",
+      "automation-architect",
+      "integration-architect",
+    ] as const;
+    const specialistModels = Object.fromEntries(
+      specialistIds.map((agentId) => [
+        agentId,
+        new MockLanguageModelV3({
+          doGenerate: async () => {
+            started.add(agentId);
+            if (started.size === specialistIds.length) {
+              allSpecialistsStarted.resolve();
+            }
+            await releaseSpecialists.promise;
+            if (agentId === "ai-architect") {
+              throw new Error(`Provider rejected ${sentinel}`);
+            }
+            return modelResult(outputByAgentId[agentId]);
+          },
+        }),
+      ]),
+    ) as Record<(typeof specialistIds)[number], MockLanguageModelV3>;
+    const runtime = createSolutionArchitectRuntime({
+      model: intakeModel,
+      modelOverrides: {
+        ...specialistModels,
+        "solution-architect": synthesisModel,
+      },
+    });
+    requireNativeSpecialistParallel(runtime);
+    const fetchSpy = captureFetch();
+    const consoleSpies = [
+      vi.spyOn(console, "error").mockImplementation(() => undefined),
+      vi.spyOn(console, "warn").mockImplementation(() => undefined),
+      vi.spyOn(console, "log").mockImplementation(() => undefined),
+      vi.spyOn(console, "info").mockImplementation(() => undefined),
+      vi.spyOn(console, "debug").mockImplementation(() => undefined),
+    ];
+
+    const execution = runtime.execute({ brief });
+    await allSpecialistsStarted.promise;
+    releaseSpecialists.resolve();
+    const error = await expectRuntimeError(
+      () => execution,
+      "AGENT_EXECUTION_FAILED",
+      "ai-architect",
+    );
+
+    expect(started).toEqual(new Set(specialistIds));
+    for (const model of Object.values(specialistModels)) {
+      expect(model.doGenerateCalls).toHaveLength(1);
+    }
+    expect(synthesisModel.doGenerateCalls).toHaveLength(0);
+    expect(JSON.stringify(error)).not.toContain(sentinel);
+    expect(JSON.stringify(error.toJSON())).not.toContain(sentinel);
+    for (const spy of consoleSpies) expect(spy).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("lets all specialists start but never synthesizes after invalid specialist output", async () => {
+    const intakeModel = makeModel([modelResult(intake)]);
+    const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
+    const allSpecialistsStarted = deferred();
+    const releaseSpecialists = deferred();
+    const started = new Set<SolutionArchitectAgentId>();
+    const specialistIds = [
+      "ai-architect",
+      "automation-architect",
+      "integration-architect",
+    ] as const;
+    const specialistModels = Object.fromEntries(
+      specialistIds.map((agentId) => [
+        agentId,
+        new MockLanguageModelV3({
+          doGenerate: async () => {
+            started.add(agentId);
+            if (started.size === specialistIds.length) {
+              allSpecialistsStarted.resolve();
+            }
+            await releaseSpecialists.promise;
+            return modelResult(
+              agentId === "ai-architect"
+                ? { opportunities: [] }
+                : outputByAgentId[agentId],
+            );
+          },
+        }),
+      ]),
+    ) as Record<(typeof specialistIds)[number], MockLanguageModelV3>;
+    const runtime = createSolutionArchitectRuntime({
+      model: intakeModel,
+      modelOverrides: {
+        ...specialistModels,
+        "solution-architect": synthesisModel,
+      },
+    });
+    requireNativeSpecialistParallel(runtime);
+    const fetchSpy = captureFetch();
+
+    const execution = runtime.execute({ brief });
+    await allSpecialistsStarted.promise;
+    releaseSpecialists.resolve();
+    await expectRuntimeError(
+      () => execution,
+      "INVALID_AGENT_OUTPUT",
+      "ai-architect",
+    );
+
+    expect(started).toEqual(new Set(specialistIds));
+    for (const model of Object.values(specialistModels)) {
+      expect(model.doGenerateCalls).toHaveLength(1);
+    }
+    expect(synthesisModel.doGenerateCalls).toHaveLength(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("does not retry and redacts a provider sentinel from the public error", async () => {
