@@ -1,0 +1,48 @@
+"use client";
+
+import type { AgentRunResult } from "@repo/contracts";
+import { EmptyState } from "@repo/ai/components/empty-state";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ai/components/tabs";
+
+import { workbenchContent } from "@/lib/workbench-content";
+
+export interface ResultTabsProps {
+  result?: AgentRunResult;
+}
+
+export function ResultTabs({ result }: ResultTabsProps) {
+  return (
+    <Tabs
+      defaultValue="graph"
+      className="flex flex-1 flex-col gap-4 p-4 lg:p-6"
+    >
+      <TabsList className="self-start">
+        {workbenchContent.tabs.map((tab) => (
+          <TabsTrigger key={tab.id} value={tab.id}>
+            {tab.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+
+      {workbenchContent.tabs.map((tab) => (
+        <TabsContent key={tab.id} value={tab.id}>
+          {tab.id === "json" && result !== undefined ? (
+            <pre className="max-h-[480px] overflow-auto rounded-lg border border-border bg-muted/50 p-4 font-mono text-xs leading-relaxed">
+              <code>{JSON.stringify(result, null, 2)}</code>
+            </pre>
+          ) : (
+            <EmptyState
+              title={tab.emptyTitle}
+              description={tab.emptyDescription}
+            />
+          )}
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
+}
