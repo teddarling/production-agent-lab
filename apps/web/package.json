@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@repo/ai": "workspace:*",
-    "@repo/contracts-shim": "workspace:*",
+    "@repo/contracts": "workspace:*",
     "@repo/demo-data": "workspace:*",
     "effect": "catalog:",
     "next": "16.3.0",

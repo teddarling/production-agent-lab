@@ -11,7 +11,6 @@ This lane owns and may modify:
 - `apps/web/`
 - `packages/ai/` (shared UI, shadcn/Tailwind-based)
 - `packages/demo-data/`
-- `packages/contracts-shim/` (temporary; see decision 0001)
 - `docs/`, `README.md`
 
 This lane must NOT create or modify the runtime lane's packages:
@@ -21,10 +20,12 @@ This lane must NOT create or modify the runtime lane's packages:
 ## Global constraints (apply to every milestone)
 
 - **Contracts**: all runtime-facing data crosses the boundary as the types in
-  `@repo/contracts-shim` (`AgentRunRequest`, `AgentRunResult`, `TraceEvent`,
-  `SolutionArchitecture`, `EvalSummary`, …). Validate external/untyped input
-  with the Zod schemas exported from the same package. Never invent parallel
-  shapes for data the contract already models.
+  `@repo/contracts` (`AgentRunRequest`, `AgentRunResult`, `TraceEvent`,
+  `SolutionArchitecture`, `EvalSummary`, …). That package is FROZEN and owned
+  by the runtime team — never modify it. Validate external/untyped input with
+  the Zod schemas in `apps/web/lib/schemas.ts` (each is
+  `satisfies z.ZodType<ContractType>`). Never invent parallel shapes for data
+  the contract already models.
 - **Functional TypeScript**: prefer pure functions, discriminated unions,
   exhaustive switches, and immutable data. Use **Effect** (`effect` package)
   for effectful boundaries — the API route handler, data loading, parsing
@@ -76,7 +77,8 @@ marketing fluff. Contains:
 
 - Layout: header bar; left configuration panel (Scenario, Strategy, Provider,
   Model); main area with Client Brief textarea + "Run System" button; bottom
-  tab strip: Graph | Trace | Architecture | Evals | JSON.
+  tab strip: Graph | Trace | Architecture | Evals | JSON. Contract types from
+  `@repo/contracts`; boundary validation via `apps/web/lib/schemas.ts`.
 - Scenario v0.1: single scenario "Agency Solution Architect" with the roofing
   company brief prefillable.
 - `POST /api/agent/run`: parses body with `agentRunRequestSchema`, executes an

@@ -1,3 +1,10 @@
+/**
+ * Zod schemas mirroring the frozen contracts in @repo/contracts.
+ *
+ * The contracts package is types-only by design; runtime validation at the
+ * web boundary lives here. Every schema is `satisfies z.ZodType<T>` against
+ * its contract type, so any drift from the frozen shapes fails typecheck.
+ */
 import { z } from "zod";
 
 import type {
@@ -11,7 +18,7 @@ import type {
   TraceEvent,
   TraceEventType,
   UsageSummary,
-} from "./types";
+} from "@repo/contracts";
 
 export const providerIdSchema = z.enum([
   "openai",

@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@repo/contracts-shim": "workspace:*"
+    "@repo/contracts": "workspace:*"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",

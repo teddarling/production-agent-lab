@@ -1,4 +1,4 @@
-import type { AgentRunResult, EvalSummary } from "@repo/contracts-shim";
+import type { AgentRunResult, EvalSummary } from "@repo/contracts";
 
 /**
  * A recorded workbench run, replayable without any provider API key.
