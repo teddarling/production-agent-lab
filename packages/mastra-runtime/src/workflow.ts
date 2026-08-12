@@ -58,6 +58,8 @@ const generateStructured = async <Output extends object>(
         errorStrategy: "strict",
         jsonPromptInjection: "auto",
       },
+      toolChoice: "auto",
+      maxSteps: 4,
     });
   } catch (error) {
     if (

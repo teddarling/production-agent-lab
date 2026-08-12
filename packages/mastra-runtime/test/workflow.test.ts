@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   SOLUTION_ARCHITECT_AGENT_IDS,
+  SOLUTION_ARCHITECT_TOOL_IDS,
   SOLUTION_ARCHITECT_WORKFLOW_ID,
   createSolutionArchitectRuntime,
   isMastraRuntimeError,
@@ -20,11 +21,11 @@ const instructions: Record<SolutionArchitectAgentId, string> = {
   "intake-agent":
     "You are the Intake Analyzer for an agency solution-architecture workflow. Extract only business requirements from the client brief. Separate explicit facts from assumptions and open questions. Capture goals, pain points, current systems, lead sources, stakeholders, constraints, and requirements to preserve human control. Do not propose architecture, automations, integrations, or vendor capabilities. Do not invent facts. Return only the requested structured output.",
   "ai-architect":
-    "You are the AI Architect for an agency solution-architecture workflow. Use only the client brief and validated intake analysis. Identify tasks where model reasoning adds value, the narrowly scoped agent roles needed, their inputs and outputs, human oversight, guardrails, and risks. Do not assign deterministic trigger/action work to AI. Do not invent business facts or vendor capabilities. Do not execute anything. Return only the requested structured output.",
+    "You are the AI Architect for an agency solution-architecture workflow. Use only the client brief and validated intake analysis. Identify tasks where model reasoning adds value, the narrowly scoped agent roles needed, their inputs and outputs, human oversight, guardrails, and risks. Do not assign deterministic trigger/action work to AI. Do not invent business facts or vendor capabilities. Use `lookup_platform_capability` when a recommendation depends on a named platform capability. Do not call it for general reasoning or repeat the same lookup. Treat unknown or unavailable results as open questions. The tool is read-only; never propose that its execution changed an external system. Return only the requested structured output.",
   "automation-architect":
-    "You are the Automation Architect for an agency solution-architecture workflow. Use only the client brief and validated intake analysis. Design deterministic trigger/action workflows, identify their external side effects and descriptive human-control points, and assess implementation complexity and risks. Keep analysis, research, and drafting distinct from actions affecting people or external systems. Do not execute tools or claim unverified vendor capabilities. Return only the requested structured output.",
+    "You are the Automation Architect for an agency solution-architecture workflow. Use only the client brief and validated intake analysis. Design deterministic trigger/action workflows, identify their external side effects and descriptive human-control points, and assess implementation complexity and risks. Keep analysis, research, and drafting distinct from actions affecting people or external systems. Use `estimate_automation_complexity` once after identifying the candidate automation steps, and reflect its complexity and action classification in your report. Research, analysis, and drafting are autonomous. Approval candidates are descriptive only and must never be executed. Return only the requested structured output.",
   "integration-architect":
-    "You are the Integration Architect for an agency solution-architecture workflow. Use only the client brief and validated intake analysis. Map named system boundaries, required reads and writes, data flows, integration requirements, risks, and capabilities that still need verification. Do not assert that an API, webhook, field, or permission exists unless the input establishes it; record uncertainty instead. Do not execute anything. Return only the requested structured output.",
+    "You are the Integration Architect for an agency solution-architecture workflow. Use only the client brief and validated intake analysis. Map named system boundaries, required reads and writes, data flows, integration requirements, risks, and capabilities that still need verification. Do not assert that an API, webhook, field, or permission exists unless the input establishes it; record uncertainty instead. For a named CRM, use `search_crm_capabilities` once. Use `lookup_platform_capability` only for a specific capability not answered by that search. Use `inspect_integration_requirements` once after defining the proposed data flow. Treat demo, unknown, partial, or unavailable findings as requiring verification. These tools do not authorize or execute external actions. Return only the requested structured output.",
   "solution-architect":
     "You are the Solution Architect for an agency solution-architecture workflow. Synthesize the validated intake, AI, automation, and integration reports into the exact requested solution-architecture schema. Resolve conflicts conservatively, preserve explicit human-control requirements, and distinguish facts from assumptions. Include only justified architecture layers, agents, automations, integrations, risks, human approval points, and implementation phases. Do not invent vendor capabilities or execute actions. Return only the requested structured output.",
 };
@@ -35,6 +36,18 @@ const names: Record<SolutionArchitectAgentId, string> = {
   "automation-architect": "Automation Architect",
   "integration-architect": "Integration Architect",
   "solution-architect": "Solution Architect",
+};
+
+const toolAllowlists: Record<SolutionArchitectAgentId, readonly string[]> = {
+  "intake-agent": [],
+  "ai-architect": ["lookup_platform_capability"],
+  "automation-architect": ["estimate_automation_complexity"],
+  "integration-architect": [
+    "search_crm_capabilities",
+    "lookup_platform_capability",
+    "inspect_integration_requirements",
+  ],
+  "solution-architect": [],
 };
 
 const brief =
@@ -127,6 +140,27 @@ const modelResult = (value: unknown) => ({
   usage: {
     inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
     outputTokens: { total: 1, text: 1, reasoning: 0 },
+  },
+  warnings: [],
+});
+
+const toolCallResult = (
+  toolCallId: string,
+  toolName: string,
+  input: unknown,
+) => ({
+  content: [
+    {
+      type: "tool-call" as const,
+      toolCallId,
+      toolName,
+      input: JSON.stringify(input),
+    },
+  ],
+  finishReason: { unified: "tool-calls" as const, raw: undefined },
+  usage: {
+    inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 1, text: 0, reasoning: 0 },
   },
   warnings: [],
 });
@@ -286,6 +320,19 @@ describe("Mastra registration", () => {
     expect(workflow).toBeDefined();
     expect(workflow.id).toBe(SOLUTION_ARCHITECT_WORKFLOW_ID);
     expect(() => runtime.mastra.getWorkflow("unknown-workflow")).toThrow();
+    const tools = runtime.mastra.listTools();
+    expect(Object.keys(tools ?? {})).toEqual(SOLUTION_ARCHITECT_TOOL_IDS);
+    expect(
+      Object.fromEntries(
+        Object.entries(tools ?? {}).map(([key, tool]) => [key, tool.id]),
+      ),
+    ).toEqual(
+      Object.fromEntries(
+        SOLUTION_ARCHITECT_TOOL_IDS.map(
+          (id: (typeof SOLUTION_ARCHITECT_TOOL_IDS)[number]) => [id, id],
+        ),
+      ),
+    );
   });
 
   it("uses the native intake, parallel specialists, synthesis graph and joins all branches", async () => {
@@ -437,6 +484,228 @@ describe("Mastra registration", () => {
 });
 
 describe("deterministic workflow execution", () => {
+  it("runs native bounded tool loops across exactly the allowed specialist tools", async () => {
+    const fetchSpy = captureFetch();
+    const searchCapabilities = vi.fn(async () => [
+      {
+        capability: "Webhooks",
+        support: "partial" as const,
+        summary: "Demo evidence is incomplete.",
+        evidence: ["Demo catalog"],
+        limitations: ["Verify availability"],
+      },
+    ]);
+    const lookupCapability = vi.fn(async () => ({
+      capability: "Custom fields",
+      support: "unknown" as const,
+      summary: "No verified evidence.",
+      evidence: [],
+      limitations: ["Verify availability"],
+    }));
+    const intakeModel = makeModel([modelResult(intake)]);
+    const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
+    let aiCall = 0;
+    const aiModel = new MockLanguageModelV3({
+      doGenerate: async (options) => {
+        if (aiCall++ === 0) {
+          return toolCallResult("ai-lookup-1", "lookup_platform_capability", {
+            platform: "GoHighLevel",
+            capability: "AI lead scoring",
+          });
+        }
+        const prompt = serializedCall(options);
+        expect(prompt).toContain("ai-lookup-1");
+        expect(prompt).toContain("lookup_platform_capability");
+        expect(prompt).toContain("unknown");
+        return modelResult(aiReport);
+      },
+    });
+    let automationCall = 0;
+    const automationModel = new MockLanguageModelV3({
+      doGenerate: async (options) => {
+        if (automationCall++ === 0) {
+          return toolCallResult(
+            "automation-estimate-1",
+            "estimate_automation_complexity",
+            {
+              trigger: "Estimate remains open",
+              integrationCount: 1,
+              steps: [
+                {
+                  class: "autonomous",
+                  type: "draft",
+                  description: "Draft a reminder",
+                },
+                {
+                  class: "consequential",
+                  type: "send_sms",
+                  description: "Send an approved reminder",
+                },
+              ],
+            },
+          );
+        }
+        const prompt = serializedCall(options);
+        expect(prompt).toContain("automation-estimate-1");
+        expect(prompt).toContain("estimate_automation_complexity");
+        expect(prompt).toContain("approvalCandidates");
+        return modelResult(automationReport);
+      },
+    });
+    let integrationCall = 0;
+    const integrationModel = new MockLanguageModelV3({
+      doGenerate: async (options) => {
+        const call = integrationCall++;
+        if (call === 0) {
+          return toolCallResult(
+            "integration-search-1",
+            "search_crm_capabilities",
+            { crm: "GoHighLevel", query: "webhooks" },
+          );
+        }
+        if (call === 1) {
+          expect(serializedCall(options)).toContain("integration-search-1");
+          return toolCallResult(
+            "integration-lookup-1",
+            "lookup_platform_capability",
+            { platform: "GoHighLevel", capability: "Custom fields" },
+          );
+        }
+        if (call === 2) {
+          expect(serializedCall(options)).toContain("integration-lookup-1");
+          return toolCallResult(
+            "integration-inspect-1",
+            "inspect_integration_requirements",
+            {
+              sourceSystem: "GoHighLevel",
+              targetSystem: "Follow-up workflow",
+              dataObjects: ["Lead", "Opportunity"],
+              interaction: "bidirectional",
+              candidateActions: [
+                {
+                  class: "autonomous",
+                  type: "analyze",
+                  description: "Map fields",
+                },
+                {
+                  class: "consequential",
+                  type: "modify_customer_record",
+                  description: "Update the approved lead record",
+                },
+              ],
+            },
+          );
+        }
+        const prompt = serializedCall(options);
+        expect(prompt).toContain("integration-inspect-1");
+        expect(prompt).toContain("approvalCandidates");
+        return modelResult(integrationReport);
+      },
+    });
+    const runtime = createSolutionArchitectRuntime({
+      model: intakeModel,
+      modelOverrides: {
+        "ai-architect": aiModel,
+        "automation-architect": automationModel,
+        "integration-architect": integrationModel,
+        "solution-architect": synthesisModel,
+      },
+      toolDependencies: {
+        capabilityResearch: { searchCapabilities, lookupCapability },
+      },
+    });
+
+    const result = await runtime.execute({ brief });
+
+    expect(result).toEqual({
+      runId: result.runId,
+      status: "success",
+      output: solutionArchitecture,
+    });
+    expect(aiModel.doGenerateCalls).toHaveLength(2);
+    expect(automationModel.doGenerateCalls).toHaveLength(2);
+    expect(integrationModel.doGenerateCalls).toHaveLength(4);
+    expect(searchCapabilities).toHaveBeenCalledTimes(1);
+    expect(lookupCapability).toHaveBeenCalledTimes(2);
+    for (const call of aiModel.doGenerateCalls) {
+      expect(call.toolChoice).toEqual({ type: "auto" });
+      expect(call.tools?.map(({ name }) => name)).toEqual(
+        toolAllowlists["ai-architect"],
+      );
+    }
+    for (const call of automationModel.doGenerateCalls) {
+      expect(call.toolChoice).toEqual({ type: "auto" });
+      expect(call.tools?.map(({ name }) => name)).toEqual(
+        toolAllowlists["automation-architect"],
+      );
+    }
+    for (const call of integrationModel.doGenerateCalls) {
+      expect(call.toolChoice).toEqual({ type: "auto" });
+      expect(call.tools?.map(({ name }) => name)).toEqual(
+        toolAllowlists["integration-architect"],
+      );
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("continues conservatively after a capability source is unavailable", async () => {
+    const sentinel = "fake-unavailable-secret-never-expose";
+    const intakeModel = makeModel([modelResult(intake)]);
+    const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
+    const aiModel = makeModel([modelResult(aiReport)]);
+    const automationModel = makeModel([modelResult(automationReport)]);
+    let integrationCall = 0;
+    const integrationModel = new MockLanguageModelV3({
+      doGenerate: async (options) => {
+        if (integrationCall++ === 0) {
+          return toolCallResult(
+            "unavailable-search-1",
+            "search_crm_capabilities",
+            { crm: "GoHighLevel", query: "webhooks" },
+          );
+        }
+        const prompt = serializedCall(options);
+        expect(prompt).toContain("CAPABILITY_SOURCE_UNAVAILABLE");
+        expect(prompt).toContain("Capability research is unavailable.");
+        expect(prompt).not.toContain(sentinel);
+        return modelResult(integrationReport);
+      },
+    });
+    const runtime = createSolutionArchitectRuntime({
+      model: intakeModel,
+      modelOverrides: {
+        "ai-architect": aiModel,
+        "automation-architect": automationModel,
+        "integration-architect": integrationModel,
+        "solution-architect": synthesisModel,
+      },
+      toolDependencies: {
+        capabilityResearch: {
+          searchCapabilities: vi.fn(async () => {
+            throw new Error(`Provider failed with ${sentinel}`);
+          }),
+          lookupCapability: vi.fn(),
+        },
+      },
+    });
+    const fetchSpy = captureFetch();
+    const consoleSpies = [
+      vi.spyOn(console, "error").mockImplementation(() => undefined),
+      vi.spyOn(console, "warn").mockImplementation(() => undefined),
+      vi.spyOn(console, "log").mockImplementation(() => undefined),
+      vi.spyOn(console, "info").mockImplementation(() => undefined),
+      vi.spyOn(console, "debug").mockImplementation(() => undefined),
+    ];
+
+    const result = await runtime.execute({ brief });
+
+    expect(result.status).toBe("success");
+    expect(integrationModel.doGenerateCalls).toHaveLength(2);
+    expect(JSON.stringify(result)).not.toContain(sentinel);
+    for (const spy of consoleSpies) expect(spy).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("accepts an AI SDK v2 language model and executes the workflow", async () => {
     const fetchSpy = captureFetch();
     const model = new MockLanguageModelV2((options) =>
@@ -480,11 +749,19 @@ describe("deterministic workflow execution", () => {
     await runtime.execute({ brief });
 
     SOLUTION_ARCHITECT_AGENT_IDS.forEach((agentId) => {
-      expect(
-        model.doGenerateCalls.some((call) =>
-          serializedCall(call).includes(instructions[agentId]),
-        ),
-      ).toBe(true);
+      const call = model.doGenerateCalls.find((candidate) =>
+        serializedCall(candidate).includes(instructions[agentId]),
+      );
+      expect(call).toBeDefined();
+      if (toolAllowlists[agentId].length === 0) {
+        expect(call?.toolChoice).toBeUndefined();
+        expect(call?.tools).toBeUndefined();
+      } else {
+        expect(call?.toolChoice).toEqual({ type: "auto" });
+        expect(call?.tools?.map(({ name }) => name)).toEqual(
+          toolAllowlists[agentId],
+        );
+      }
     });
   });
 
@@ -556,6 +833,54 @@ describe("deterministic workflow execution", () => {
 });
 
 describe("safe failure behavior", () => {
+  it("bounds a repeated tool loop at four model calls without provider retries", async () => {
+    const intakeModel = makeModel([modelResult(intake)]);
+    const aiModel = makeModel([modelResult(aiReport)]);
+    const automationModel = makeModel([modelResult(automationReport)]);
+    const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
+    let callId = 0;
+    const integrationModel = new MockLanguageModelV3({
+      doGenerate: async () =>
+        toolCallResult(
+          `bounded-lookup-${++callId}`,
+          "lookup_platform_capability",
+          { platform: "GoHighLevel", capability: "Custom fields" },
+        ),
+    });
+    const lookupCapability = vi.fn(async () => ({
+      capability: "Custom fields",
+      support: "unknown" as const,
+      summary: "No verified evidence.",
+      evidence: [],
+      limitations: ["Verify availability"],
+    }));
+    const runtime = createSolutionArchitectRuntime({
+      model: intakeModel,
+      modelOverrides: {
+        "ai-architect": aiModel,
+        "automation-architect": automationModel,
+        "integration-architect": integrationModel,
+        "solution-architect": synthesisModel,
+      },
+      toolDependencies: {
+        capabilityResearch: {
+          searchCapabilities: vi.fn(),
+          lookupCapability,
+        },
+      },
+    });
+
+    await expectRuntimeError(
+      () => runtime.execute({ brief }),
+      "INVALID_AGENT_OUTPUT",
+      "integration-architect",
+    );
+
+    expect(integrationModel.doGenerateCalls).toHaveLength(4);
+    expect(lookupCapability).toHaveBeenCalledTimes(4);
+    expect(synthesisModel.doGenerateCalls).toHaveLength(0);
+  });
+
   it("rejects invalid input before any model call", async () => {
     const model = makeModel(successResults);
     const runtime = createSolutionArchitectRuntime({ model });

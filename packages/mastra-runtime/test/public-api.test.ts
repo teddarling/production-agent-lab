@@ -10,6 +10,7 @@ import {
   IntegrationArchitectureReportSchema,
   MastraRuntimeError,
   SOLUTION_ARCHITECT_AGENT_IDS,
+  SOLUTION_ARCHITECT_TOOL_IDS,
   SOLUTION_ARCHITECT_WORKFLOW_ID,
   SolutionArchitectWorkflowExecutionSchema,
   SolutionArchitectWorkflowInputSchema,
@@ -17,6 +18,9 @@ import {
   isMastraRuntimeError,
   type AiArchitectureReport,
   type AutomationArchitectureReport,
+  type CapabilityRecord,
+  type CapabilityResearchService,
+  type CapabilitySupport,
   type CreateSolutionArchitectRuntimeOptions,
   type IntakeAnalysis,
   type IntegrationArchitectureReport,
@@ -24,6 +28,8 @@ import {
   type SerializedMastraRuntimeError,
   type SolutionArchitectAgentId,
   type SolutionArchitectRuntime,
+  type SolutionArchitectToolDependencies,
+  type SolutionArchitectToolId,
   type SolutionArchitectWorkflowExecution,
   type SolutionArchitectWorkflowInput,
 } from "@repo/mastra-runtime";
@@ -33,6 +39,26 @@ type ExpectedRuntimeOptions = {
   readonly modelOverrides?: Readonly<
     Partial<Record<SolutionArchitectAgentId, LanguageModel>>
   >;
+  readonly toolDependencies?: SolutionArchitectToolDependencies;
+};
+
+type ExpectedCapabilityRecord = {
+  readonly capability: string;
+  readonly support: CapabilitySupport;
+  readonly summary: string;
+  readonly evidence: readonly string[];
+  readonly limitations: readonly string[];
+};
+
+type ExpectedCapabilityResearchService = {
+  readonly searchCapabilities: (input: {
+    readonly platform: string;
+    readonly query: string;
+  }) => Promise<readonly CapabilityRecord[]>;
+  readonly lookupCapability: (input: {
+    readonly platform: string;
+    readonly capability: string;
+  }) => Promise<CapabilityRecord | undefined>;
 };
 
 type ExpectedRuntime = {
@@ -55,6 +81,26 @@ describe("public runtime contract", () => {
     expectTypeOf<SolutionArchitectAgentId>().toEqualTypeOf<
       (typeof SOLUTION_ARCHITECT_AGENT_IDS)[number]
     >();
+  });
+
+  it("exports the exact safe tool vocabulary and dependency types", () => {
+    expect(SOLUTION_ARCHITECT_TOOL_IDS).toEqual([
+      "search_crm_capabilities",
+      "lookup_platform_capability",
+      "inspect_integration_requirements",
+      "estimate_automation_complexity",
+    ]);
+    expectTypeOf<SolutionArchitectToolId>().toEqualTypeOf<
+      (typeof SOLUTION_ARCHITECT_TOOL_IDS)[number]
+    >();
+    expectTypeOf<CapabilitySupport>().toEqualTypeOf<
+      "supported" | "partial" | "unsupported" | "unknown"
+    >();
+    expectTypeOf<CapabilityRecord>().toEqualTypeOf<ExpectedCapabilityRecord>();
+    expectTypeOf<CapabilityResearchService>().toEqualTypeOf<ExpectedCapabilityResearchService>();
+    expectTypeOf<SolutionArchitectToolDependencies>().toEqualTypeOf<{
+      readonly capabilityResearch: CapabilityResearchService;
+    }>();
   });
 
   it("exports representative schemas, types, and the runtime factory", () => {

@@ -13,6 +13,8 @@ import {
   type SolutionArchitectWorkflowExecution,
   type SolutionArchitectWorkflowInput,
 } from "./schemas.js";
+import type { SolutionArchitectToolDependencies } from "./tool-dependencies.js";
+import { createSolutionArchitectTools } from "./tools/create-tools.js";
 import { createSolutionArchitectWorkflow } from "./workflow.js";
 
 export interface CreateSolutionArchitectRuntimeOptions {
@@ -20,6 +22,7 @@ export interface CreateSolutionArchitectRuntimeOptions {
   readonly modelOverrides?: Readonly<
     Partial<Record<SolutionArchitectAgentId, LanguageModel>>
   >;
+  readonly toolDependencies?: SolutionArchitectToolDependencies;
 }
 
 export interface SolutionArchitectRuntime {
@@ -51,11 +54,14 @@ const findStepRuntimeError = (
 export const createSolutionArchitectRuntime = ({
   model,
   modelOverrides,
+  toolDependencies,
 }: CreateSolutionArchitectRuntimeOptions): SolutionArchitectRuntime => {
-  const agents = createSolutionArchitectAgents(model, modelOverrides);
+  const tools = createSolutionArchitectTools(toolDependencies);
+  const agents = createSolutionArchitectAgents(model, modelOverrides, tools);
   const workflow = createSolutionArchitectWorkflow(agents);
   const mastra = new Mastra({
     agents,
+    tools,
     workflows: { [SOLUTION_ARCHITECT_WORKFLOW_ID]: workflow },
     logger: false,
   });
