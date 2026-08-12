@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" role="img">
+  <title>Production Agent Lab workbench</title>
+
+  <!-- Wireframe illustration of the workbench, drawn with the app's dark theme tokens. -->
+  <rect x="0.5" y="0.5" width="1199" height="759" rx="12" fill="#0a0a0a" stroke="#262626" />
+
+  <!-- Header -->
+  <text x="28" y="37" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" fill="#fafafa">production-agent-lab</text>
+  <rect x="1044" y="18" width="128" height="28" rx="8" fill="#141414" stroke="#262626" />
+  <text x="1108" y="37" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#a3a3a3">API keys</text>
+  <line x1="1" y1="56" x2="1199" y2="56" stroke="#262626" />
+
+  <!-- Configuration panel -->
+  <rect x="24" y="80" width="300" height="656" rx="10" fill="#141414" stroke="#262626" />
+  <text x="44" y="112" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#fafafa">Configuration</text>
+
+  <text x="44" y="150" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#a3a3a3">Scenario</text>
+  <rect x="44" y="160" width="260" height="34" rx="8" fill="#0a0a0a" stroke="#262626" />
+  <text x="58" y="182" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#fafafa">Agency Solution Architect</text>
+
+  <text x="44" y="228" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#a3a3a3">Strategy</text>
+  <rect x="44" y="238" width="260" height="32" rx="8" fill="#0a0a0a" stroke="#262626" />
+  <rect x="46" y="240" width="63" height="28" rx="6" fill="#fafafa" />
+  <text x="77.5" y="258" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#0a0a0a">Quality</text>
+  <text x="142" y="258" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#a3a3a3">Balanced</text>
+  <text x="207" y="258" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#a3a3a3">Fast</text>
+  <text x="271" y="258" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#a3a3a3">Custom</text>
+
+  <text x="44" y="306" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#a3a3a3">Routing chain</text>
+
+  <rect x="44" y="316" width="260" height="44" rx="8" fill="#0a0a0a" stroke="#262626" />
+  <text x="58" y="336" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#a3a3a3">Primary</text>
+  <text x="58" y="352" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#fafafa">anthropic · claude-opus-4-5</text>
+
+  <rect x="44" y="368" width="260" height="44" rx="8" fill="#0a0a0a" stroke="#262626" />
+  <text x="58" y="388" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#a3a3a3">Fallback 1</text>
+  <text x="58" y="404" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#fafafa">openai · gpt-5.1</text>
+
+  <rect x="44" y="420" width="260" height="44" rx="8" fill="#0a0a0a" stroke="#262626" />
+  <text x="58" y="440" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#a3a3a3">Fallback 2</text>
+  <text x="58" y="456" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#fafafa">google · gemini-3-pro</text>
+
+  <!-- Client brief -->
+  <text x="344" y="104" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#a3a3a3">Client brief</text>
+  <rect x="344" y="116" width="832" height="110" rx="10" fill="#141414" stroke="#262626" />
+  <text x="362" y="144" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#fafafa">Peak Ridge Roofing is a 45-person residential roofing company in the Denver metro area.</text>
+  <text x="362" y="168" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#fafafa">Leads arrive by phone, a website form, and referrals, and are tracked in a shared spreadsheet.</text>
+  <text x="362" y="192" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#a3a3a3">They want an AI-assisted intake and quoting workflow that captures every lead…</text>
+
+  <!-- Actions -->
+  <rect x="344" y="244" width="132" height="36" rx="8" fill="#fafafa" />
+  <text x="410" y="267" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#0a0a0a">Run System</text>
+  <rect x="492" y="244" width="180" height="36" rx="8" fill="#141414" stroke="#262626" />
+  <text x="582" y="267" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#fafafa">Try Recorded Demo</text>
+
+  <!-- Tab strip -->
+  <text x="344" y="316" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#a3a3a3">Graph</text>
+  <text x="408" y="316" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#fafafa">Trace</text>
+  <text x="468" y="316" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#a3a3a3">Architecture</text>
+  <text x="568" y="316" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#a3a3a3">Evals</text>
+  <text x="624" y="316" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#a3a3a3">JSON</text>
+  <line x1="344" y1="330" x2="1176" y2="330" stroke="#262626" />
+  <line x1="406" y1="330" x2="452" y2="330" stroke="#fafafa" stroke-width="2" />
+
+  <!-- Trace rows -->
+  <rect x="344" y="348" width="832" height="52" rx="8" fill="#141414" stroke="#262626" />
+  <text x="362" y="372" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#a3a3a3">14:03:12.042</text>
+  <text x="462" y="372" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#fafafa">agent.started</text>
+  <text x="600" y="372" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#a3a3a3">intake</text>
+  <text x="362" y="390" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#fafafa">Intake agent started</text>
+
+  <rect x="344" y="410" width="832" height="52" rx="8" fill="#141414" stroke="#262626" />
+  <text x="362" y="434" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#a3a3a3">14:03:14.806</text>
+  <text x="462" y="434" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#fafafa">agent.started</text>
+  <text x="600" y="434" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#a3a3a3">ai-architect · runs in parallel</text>
+  <text x="362" y="452" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#fafafa">AI architect started</text>
+
+  <rect x="344" y="472" width="832" height="52" rx="8" fill="#141414" stroke="#f59e0b" />
+  <text x="362" y="496" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#a3a3a3">14:03:16.124</text>
+  <text x="462" y="496" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#f59e0b">model.fallback</text>
+  <text x="600" y="496" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#a3a3a3">automation-architect</text>
+  <text x="362" y="514" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#f59e0b">Anthropic rate limited (429) — falling back to OpenAI gpt-5.1</text>
+
+  <rect x="344" y="534" width="832" height="52" rx="8" fill="#141414" stroke="#262626" />
+  <text x="362" y="558" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#a3a3a3">14:03:29.081</text>
+  <text x="462" y="558" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#fafafa">approval.required</text>
+  <text x="600" y="558" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#f59e0b">approval</text>
+  <text x="362" y="576" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#fafafa">Owner approval required before rollout</text>
+
+  <rect x="344" y="596" width="832" height="52" rx="8" fill="#141414" stroke="#262626" />
+  <circle cx="368" cy="618" r="4" fill="#22c55e" />
+  <text x="384" y="622" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#a3a3a3">14:03:29.052</text>
+  <text x="484" y="622" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#fafafa">run.completed</text>
+  <text x="600" y="622" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#a3a3a3">17052 ms</text>
+  <text x="384" y="640" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#fafafa">Run completed after human approval</text>
+
+  <text x="344" y="694" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#a3a3a3">Illustration — a wireframe of the workbench, not a captured screenshot.</text>
+</svg>
