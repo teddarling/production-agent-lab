@@ -1,4 +1,20 @@
 export { SOLUTION_ARCHITECT_EVAL_DATASET } from "./dataset.js";
+export {
+  EVAL_REGRESSION_CHECK_KINDS,
+  EVAL_REGRESSION_CONFIGURATION_ERROR_CODES,
+  EvalRegressionCheckSchema,
+  EvalRegressionConfigurationError,
+  EvalRegressionPolicySchema,
+  checkEvalRegression,
+  isEvalRegressionConfigurationError,
+} from "./regression.js";
+export type {
+  CheckEvalRegressionInput,
+  EvalRegressionCheck,
+  EvalRegressionConfigurationErrorCode,
+  EvalRegressionPolicy,
+  SerializedEvalRegressionConfigurationError,
+} from "./regression.js";
 export { runSolutionArchitectEval } from "./run-eval.js";
 export type {
   RunSolutionArchitectEvalOptions,

@@ -12,3 +12,7 @@ Baselines are reviewed regression artifacts, not transient test output.
 
 No numeric baseline is committed for v0.1. The first baseline should be added
 only after an approved representative run exists.
+
+The deterministic oracle is not a model-quality baseline. Its absolute 1.0000
+policy is intentionally limited to catching regressions in deterministic
+dataset, runner, scorer, reporting, and threshold plumbing.

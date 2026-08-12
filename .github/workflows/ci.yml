@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+          cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.13.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm check-types
+      - run: pnpm test
+
+  deterministic-evals:
+    name: Deterministic evals
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EVAL_REPORT_DIR: ${{ runner.temp }}/solution-architect-eval
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+          cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.13.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm eval:deterministic -- --output-dir "$EVAL_REPORT_DIR"
+      - name: Add eval report to job summary
+        if: always()
+        run: |
+          if [ -f "$EVAL_REPORT_DIR/eval-report.md" ]; then
+            cat "$EVAL_REPORT_DIR/eval-report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload deterministic eval report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: solution-architect-deterministic-eval
+          path: ${{ env.EVAL_REPORT_DIR }}
+          if-no-files-found: error
+          retention-days: 14

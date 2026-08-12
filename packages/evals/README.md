@@ -49,6 +49,22 @@ runtime when credentials are deliberately supplied, but credentials and model
 outputs are not committed here. Model-dependent or LLM-as-judge evaluation is
 an optional separate lane and must not replace the deterministic CI gate.
 
+Run the synthetic offline oracle with:
+
+```sh
+pnpm eval:deterministic
+```
+
+To write the three stable summary, regression-check, and Markdown artifacts,
+pass `--output-dir <directory>`. This command uses independently authored
+static results to verify dataset, runner, scorer, and threshold plumbing. It
+does not measure model quality and must not be treated as a numeric baseline.
+
+Check a separately produced evaluation summary against a reviewed policy with
+`pnpm --filter @repo/evals eval:check -- --summary <file> --policy <file>`.
+Optional `--baseline` and `--output-dir` arguments enable regression comparison
+and report artifacts without modifying the supplied inputs.
+
 ## Dataset changes
 
 Treat a dataset edit as a benchmark change. Review briefs, semantic concepts,

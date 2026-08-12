@@ -11,9 +11,15 @@ import {
   SOLUTION_ARCHITECT_EVAL_SCORE_IDS,
   SOLUTION_ARCHITECT_EVAL_SCORE_WEIGHTS,
   SOLUTION_ARCHITECT_EVAL_THRESHOLDS,
+  EVAL_REGRESSION_CHECK_KINDS,
+  EVAL_REGRESSION_CONFIGURATION_ERROR_CODES,
+  EvalRegressionCheckSchema,
+  EvalRegressionConfigurationError,
+  EvalRegressionPolicySchema,
   SolutionArchitectCaseScoreSchema,
   SolutionArchitectEvalCaseSchema,
   SolutionArchitectEvalDatasetSchema,
+  checkEvalRegression,
   runSolutionArchitectEval,
   scoreSolutionArchitectCase,
   type RunSolutionArchitectEvalOptions,
@@ -22,6 +28,11 @@ import {
   type SolutionArchitectEvalCase,
   type SolutionArchitectEvalDataset,
   type SolutionArchitectEvalExecutor,
+  type CheckEvalRegressionInput,
+  type EvalRegressionCheck,
+  type EvalRegressionConfigurationErrorCode,
+  type EvalRegressionPolicy,
+  type SerializedEvalRegressionConfigurationError,
 } from "@repo/evals";
 import * as evalApi from "@repo/evals";
 
@@ -56,6 +67,22 @@ type InternalEvalScores =
 type InternalEvalScoreId =
   // @ts-expect-error Internal score ID aliases are not a root public type.
   import("@repo/evals").SolutionArchitectEvalScoreId;
+
+type InternalRegressionReportOptions =
+  // @ts-expect-error Regression report configuration is internal-only.
+  import("@repo/evals").RegressionReportOptions;
+
+type InternalRegressionReportArtifacts =
+  // @ts-expect-error Regression report artifacts are internal-only.
+  import("@repo/evals").RegressionReportArtifacts;
+
+type InternalEvalCliDependencies =
+  // @ts-expect-error CLI dependency injection is internal-only.
+  import("@repo/evals").EvalCliDependencies;
+
+type InternalDeterministicEvalCliDependencies =
+  // @ts-expect-error Deterministic CLI dependency injection is internal-only.
+  import("@repo/evals").DeterministicEvalCliDependencies;
 
 describe("public eval API", () => {
   it("exports the exact dataset, score, weight, and threshold vocabulary", () => {
@@ -94,11 +121,21 @@ describe("public eval API", () => {
     expectTypeOf<InternalCaseScoreDetails>().toBeAny();
     expectTypeOf<InternalEvalScores>().toBeAny();
     expectTypeOf<InternalEvalScoreId>().toBeAny();
+    expectTypeOf<InternalRegressionReportOptions>().toBeAny();
+    expectTypeOf<InternalRegressionReportArtifacts>().toBeAny();
+    expectTypeOf<InternalEvalCliDependencies>().toBeAny();
+    expectTypeOf<InternalDeterministicEvalCliDependencies>().toBeAny();
     expect(SolutionArchitectEvalCaseSchema).toBeDefined();
     expect(SolutionArchitectEvalDatasetSchema).toBeDefined();
     expect(SolutionArchitectCaseScoreSchema).toBeDefined();
     expect(scoreSolutionArchitectCase).toBeTypeOf("function");
     expect(runSolutionArchitectEval).toBeTypeOf("function");
+    expect(EVAL_REGRESSION_CHECK_KINDS).toBeDefined();
+    expect(EVAL_REGRESSION_CONFIGURATION_ERROR_CODES).toBeDefined();
+    expect(EvalRegressionPolicySchema).toBeDefined();
+    expect(EvalRegressionCheckSchema).toBeDefined();
+    expect(EvalRegressionConfigurationError).toBeTypeOf("function");
+    expect(checkEvalRegression).toBeTypeOf("function");
 
     expectTypeOf(
       SolutionArchitectEvalCaseSchema.parse,
@@ -123,6 +160,26 @@ describe("public eval API", () => {
     >();
     expectTypeOf<ExecutorIsExact>().toEqualTypeOf<true>();
     expectTypeOf<OptionsAreExact>().toEqualTypeOf<true>();
+    expectTypeOf(
+      EvalRegressionPolicySchema.parse,
+    ).returns.toEqualTypeOf<EvalRegressionPolicy>();
+    expectTypeOf(
+      EvalRegressionCheckSchema.parse,
+    ).returns.toEqualTypeOf<EvalRegressionCheck>();
+    expectTypeOf(checkEvalRegression)
+      .parameter(0)
+      .toEqualTypeOf<CheckEvalRegressionInput>();
+    expectTypeOf<EvalRegressionConfigurationErrorCode>().toEqualTypeOf<
+      | "INVALID_SUMMARY"
+      | "INVALID_POLICY"
+      | "INVALID_BASELINE"
+      | "BASELINE_REQUIRED"
+      | "BASELINE_INCOMPATIBLE"
+      | "BASELINE_SCORE_MISMATCH"
+    >();
+    expectTypeOf(
+      new EvalRegressionConfigurationError("INVALID_POLICY").toJSON(),
+    ).toEqualTypeOf<SerializedEvalRegressionConfigurationError>();
   });
 
   it("accepts a runtime execute method structurally without importing a runtime", () => {
@@ -153,6 +210,12 @@ describe("public eval API", () => {
       "ScopedConceptSchema",
       "UncertaintyConceptSchema",
       "ExpectationsSchema",
+      "DETERMINISTIC_EVAL_RESULTS_BY_CASE_ID",
+      "createDeterministicEvalExecutor",
+      "createRegressionReportArtifacts",
+      "writeRegressionReportArtifacts",
+      "runCheckRegressionCli",
+      "runDeterministicEvalCli",
     ]) {
       expect(evalApi).not.toHaveProperty(name);
     }

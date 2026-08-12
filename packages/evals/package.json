@@ -9,6 +9,8 @@
   },
   "scripts": {
     "check-types": "tsc --noEmit",
+    "eval:check": "tsx src/cli/check-regression.ts",
+    "eval:deterministic": "tsx src/cli/run-deterministic-eval.ts",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run"
   },
@@ -20,6 +22,7 @@
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "eslint": "^9.39.1",
+    "tsx": "^4.22.5",
     "typescript": "5.9.2",
     "vitest": "catalog:"
   }

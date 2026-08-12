@@ -1,0 +1,17 @@
+import type { SolutionArchitectEvalExecutor } from "../run-eval.js";
+import type { RegressionReportArtifacts } from "../regression-report.js";
+
+export interface EvalCliDependencies {
+  readonly loadJson: (path: string) => Promise<unknown>;
+  readonly writeReports: (
+    outputDirectory: string,
+    artifacts: RegressionReportArtifacts,
+  ) => Promise<void>;
+  readonly stdout: (line: string) => void;
+  readonly stderr: (line: string) => void;
+}
+
+export interface DeterministicEvalCliDependencies extends EvalCliDependencies {
+  readonly execute: SolutionArchitectEvalExecutor;
+  readonly loadDeterministicPolicy: () => Promise<unknown>;
+}

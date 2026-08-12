@@ -1,0 +1,14 @@
+{
+  "minimumOverallScore": 1,
+  "minimumScores": {
+    "schemaValidity": 1,
+    "requirementsExtraction": 1,
+    "specialistCoverage": 1,
+    "integrationIdentification": 1,
+    "architectureCorrectness": 1,
+    "solutionCompleteness": 1,
+    "approvalControlSafety": 1,
+    "groundedness": 1
+  },
+  "maximumFailures": 0
+}
