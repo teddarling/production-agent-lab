@@ -82,6 +82,15 @@ export interface WorkbenchContent {
     readonly listLabel: string;
     readonly fallbackBadge: string;
   };
+  readonly evals: {
+    readonly regionLabel: string;
+    readonly overallLabel: string;
+    readonly baselineLabel: string;
+    readonly deltaSuffix: string;
+    readonly metricsLabel: string;
+    readonly failuresListLabel: string;
+    readonly noFailures: string;
+  };
   readonly settings: {
     readonly triggerLabel: string;
     readonly title: string;
@@ -170,6 +179,15 @@ export const workbenchContent: WorkbenchContent = {
     regionLabel: "Run trace",
     listLabel: "Trace events",
     fallbackBadge: "Fallback",
+  },
+  evals: {
+    regionLabel: "Eval results",
+    overallLabel: "Overall score",
+    baselineLabel: "Baseline",
+    deltaSuffix: "vs baseline",
+    metricsLabel: "Metric scores",
+    failuresListLabel: "Failing cases",
+    noFailures: "No failing cases in this eval run.",
   },
   settings: {
     triggerLabel: "API keys",

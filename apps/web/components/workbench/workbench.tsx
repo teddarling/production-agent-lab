@@ -17,6 +17,7 @@ import {
   toProviderCredentials,
 } from "@/lib/credentials";
 import type { CredentialsState } from "@/lib/credentials";
+import { selectVisibleEvalSummary } from "@/lib/eval-view";
 import {
   initialStrategySelection,
   toRunConfig,
@@ -44,6 +45,7 @@ export function Workbench() {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const isRunning = state.phase === "running";
+  const evalSummary = selectVisibleEvalSummary(state, roofingDemoRun);
 
   const demo = useDemoPlayback(roofingDemoRun, {
     onFinished: (result) => {
@@ -109,6 +111,7 @@ export function Workbench() {
               demo.state,
               roofingDemoRun.result.trace,
             )}
+            {...(evalSummary === undefined ? {} : { evalSummary })}
           />
         </main>
       </div>

@@ -29,6 +29,31 @@ export function formatDurationMs(ms: number): string {
   return `${String(minutes)}m ${String(seconds)}s`
 }
 
+/**
+ * A score fraction (0–1) as a whole-percent string, e.g. `0.92` → `"92%"`.
+ * Non-finite input and out-of-range values clamp into `0–1`, so a malformed
+ * score can never render `NaN%`.
+ */
+export function formatPercent(score: number): string {
+  const safe = Number.isFinite(score) ? score : 0
+  const clamped = Math.min(Math.max(safe, 0), 1)
+
+  return `${String(Math.round(clamped * 100))}%`
+}
+
+/**
+ * A score-fraction delta as signed percentage points with one decimal, e.g.
+ * `0.04` → `"+4.0 pts"`. Non-finite input is treated as zero, and a delta that
+ * rounds to nothing reads `"+0.0 pts"` rather than `"-0.0 pts"`.
+ */
+export function formatScoreDelta(delta: number): string {
+  const safe = Number.isFinite(delta) ? delta : 0
+  const fixed = (safe * 100).toFixed(1)
+  const text = fixed === "-0.0" ? "0.0" : fixed
+
+  return `${text.startsWith("-") ? "" : "+"}${text} pts`
+}
+
 const pad = (value: number, length: number): string =>
   String(value).padStart(length, "0")
 

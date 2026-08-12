@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDurationMs, formatEventTimestamp } from "@repo/ai/lib/format";
+import {
+  formatDurationMs,
+  formatEventTimestamp,
+  formatPercent,
+  formatScoreDelta,
+} from "@repo/ai/lib/format";
 
 /**
  * Milestone F — AC9: the shared duration formatter.
@@ -52,4 +57,40 @@ describe("G-AC1: formatEventTimestamp", () => {
       expect(formatEventTimestamp(input)).toBe(expected);
     },
   );
+});
+
+// ---------------------------------------------------------------------------
+// Milestone H — AC1/AC2: the shared eval score formatters. Numbering restarts
+// per milestone, so these cases are labelled `H-AC1` / `H-AC2`.
+// ---------------------------------------------------------------------------
+
+const PERCENT_CASES: ReadonlyArray<readonly [number, string]> = [
+  [0, "0%"],
+  [1, "100%"],
+  [0.92, "92%"],
+  [0.856, "86%"],
+  [-0.2, "0%"],
+  [1.4, "100%"],
+  [Number.NaN, "0%"],
+];
+
+describe("H-AC1: formatPercent", () => {
+  it.each(PERCENT_CASES)("H-AC1: formats %p as %p", (input, expected) => {
+    expect(formatPercent(input)).toBe(expected);
+  });
+});
+
+const DELTA_CASES: ReadonlyArray<readonly [number, string]> = [
+  [0.04, "+4.0 pts"],
+  [-0.025, "-2.5 pts"],
+  [0, "+0.0 pts"],
+  [-0.0004, "+0.0 pts"],
+  [0.114, "+11.4 pts"],
+  [Number.NaN, "+0.0 pts"],
+];
+
+describe("H-AC2: formatScoreDelta", () => {
+  it.each(DELTA_CASES)("H-AC2: formats %p as %p", (input, expected) => {
+    expect(formatScoreDelta(input)).toBe(expected);
+  });
 });

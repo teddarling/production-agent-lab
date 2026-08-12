@@ -1,6 +1,6 @@
 "use client";
 
-import type { AgentRunResult, TraceEvent } from "@repo/contracts";
+import type { AgentRunResult, EvalSummary, TraceEvent } from "@repo/contracts";
 import { EmptyState } from "@repo/ai/components/empty-state";
 import {
   Tabs,
@@ -9,6 +9,7 @@ import {
   TabsTrigger,
 } from "@repo/ai/components/tabs";
 
+import { EvalPanel } from "@/components/workbench/eval-panel";
 import { TraceViewer } from "@/components/workbench/trace-viewer";
 import { WorkflowGraph } from "@/components/workbench/workflow-graph";
 import { workbenchContent } from "@/lib/workbench-content";
@@ -17,9 +18,11 @@ export interface ResultTabsProps {
   result?: AgentRunResult;
   /** Trace currently visible: revealed demo prefix, or the resolved run's. */
   trace: ReadonlyArray<TraceEvent>;
+  /** Eval summary for the visible run, when one is available. */
+  evalSummary?: EvalSummary;
 }
 
-export function ResultTabs({ result, trace }: ResultTabsProps) {
+export function ResultTabs({ result, trace, evalSummary }: ResultTabsProps) {
   return (
     <Tabs
       defaultValue="graph"
@@ -43,6 +46,8 @@ export function ResultTabs({ result, trace }: ResultTabsProps) {
             <WorkflowGraph trace={trace} />
           ) : tab.id === "trace" && trace.length > 0 ? (
             <TraceViewer trace={trace} />
+          ) : tab.id === "evals" && evalSummary !== undefined ? (
+            <EvalPanel summary={evalSummary} />
           ) : (
             <EmptyState
               title={tab.emptyTitle}

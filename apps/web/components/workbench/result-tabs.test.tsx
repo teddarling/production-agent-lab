@@ -65,3 +65,42 @@ describe("G-AC14: ResultTabs trace tab wiring", () => {
     expect(screen.queryByText(TRACE_EMPTY_TITLE)).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// Milestone H — AC15: the Evals tab swaps its empty state for the eval panel
+// when an `evalSummary` is supplied. Radix unmounts inactive tab content, so
+// every assertion happens after the tab is activated.
+// ---------------------------------------------------------------------------
+
+const EVALS_EMPTY_TITLE = "No eval results yet";
+
+const activateEvalsTab = async () => {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "Evals" }));
+};
+
+const queryEvalsRegion = () =>
+  screen.queryByRole("region", { name: "Eval results" });
+
+describe("H-AC15: ResultTabs evals tab wiring", () => {
+  it("H-AC15: no eval summary keeps the evals empty state", async () => {
+    render(<ResultTabs trace={[]} />);
+    await activateEvalsTab();
+
+    expect(screen.getByText(EVALS_EMPTY_TITLE)).toBeVisible();
+    expect(queryEvalsRegion()).toBeNull();
+  });
+
+  it("H-AC15: an eval summary renders the eval panel instead", async () => {
+    const summary = roofingDemoRun.evalSummary;
+    if (summary === undefined) {
+      throw new Error("The roofing recorded run is missing its eval summary");
+    }
+
+    render(<ResultTabs trace={[]} evalSummary={summary} />);
+    await activateEvalsTab();
+
+    expect(queryEvalsRegion()).not.toBeNull();
+    expect(screen.queryByText(EVALS_EMPTY_TITLE)).toBeNull();
+  });
+});
