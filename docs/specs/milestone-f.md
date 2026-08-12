@@ -7,7 +7,7 @@ demo mode are done; the Graph tab currently renders only an `EmptyState`).
 
 Governing constraints (from `docs/plan/claude-execution-plan.md` and
 `AGENTS.md`): `@repo/contracts` is frozen; reusable presentational pieces live
-in `packages/ai` (`@repo/ai`); app composition lives in `apps/web`; functional
+in `packages/ui` (`@repo/ui`); app composition lives in `apps/web`; functional
 TypeScript with pure derivation functions; Vitest + Testing Library in jsdom;
 `pnpm` only; no new dependencies are needed for this milestone.
 
@@ -58,12 +58,12 @@ Milestone F delivers the **Graph tab** of the workbench:
 
 ## 2. File inventory
 
-### Create — `packages/ai` (reusable presentational)
+### Create — `packages/ui` (reusable presentational)
 
 | File | Role |
 | --- | --- |
-| `packages/ai/src/lib/format.ts` | Pure `formatDurationMs(ms: number): string` helper. Generic (Trace and Evals milestones can reuse it), so it lives in the shared package. Exported via the existing `./lib/*` export map as `@repo/ai/lib/format`. |
-| `packages/ai/src/components/graph-node.tsx` | `GraphNode` — a presentational workflow-node card: name, optional description, `StatusPill` status, optional preformatted duration, optional badge. Knows nothing about traces, contracts, or the workbench. Imported as `@repo/ai/components/graph-node`. |
+| `packages/ui/src/lib/format.ts` | Pure `formatDurationMs(ms: number): string` helper. Generic (Trace and Evals milestones can reuse it), so it lives in the shared package. Exported via the existing `./lib/*` export map as `@repo/ui/lib/format`. |
+| `packages/ui/src/components/graph-node.tsx` | `GraphNode` — a presentational workflow-node card: name, optional description, `StatusPill` status, optional preformatted duration, optional badge. Knows nothing about traces, contracts, or the workbench. Imported as `@repo/ui/components/graph-node`. |
 
 ### Create — `apps/web` (composition and pure app logic)
 
@@ -82,7 +82,7 @@ Milestone F delivers the **Graph tab** of the workbench:
 | `apps/web/components/workbench/workbench.tsx` | Compute `selectVisibleTrace(state, demo.state, roofingDemoRun.result.trace)` and pass it to `ResultTabs`. No other behavior changes. |
 
 **Placement rationale**: `GraphNode` and `formatDurationMs` are reusable and
-scenario-agnostic → `@repo/ai`. The topology (node ids matching this
+scenario-agnostic → `@repo/ui`. The topology (node ids matching this
 scenario's trace), the derivation over `TraceEvent[]`, and the tab wiring are
 app-specific composition → `apps/web`.
 
@@ -220,7 +220,7 @@ contains **all six node ids**:
 Use an exhaustive `switch` over `TraceEventType` (with explicit no-op cases)
 so a contract change fails typecheck rather than silently misrendering.
 
-### 3.3 Duration formatting (`packages/ai/src/lib/format.ts`)
+### 3.3 Duration formatting (`packages/ui/src/lib/format.ts`)
 
 `formatDurationMs(ms: number): string` — exact rules:
 
@@ -236,13 +236,13 @@ float-rounding sensitive; the examples above are all unambiguous.)
 
 ### 3.4 Components and exact copy
 
-#### `GraphNode` (`@repo/ai/components/graph-node`)
+#### `GraphNode` (`@repo/ui/components/graph-node`)
 
 ```ts
 interface GraphNodeProps extends React.ComponentProps<"div"> {
   name: string;
   description?: string;
-  status: StatusPillStatus;   // from @repo/ai/components/status-pill
+  status: StatusPillStatus;   // from @repo/ui/components/status-pill
   statusLabel?: string;       // overrides the pill's default label
   duration?: string;          // preformatted, e.g. "2.7 s"
   badge?: string;             // e.g. "Fallback"
@@ -258,7 +258,7 @@ Rendering contract (what tests may rely on):
   default labels: Waiting / Running / Completed / Failed / Approval).
 - `description`, `duration`, and `badge` render as visible text only when
   provided; when omitted, that text must not appear. The badge uses the
-  existing `Badge` component (`@repo/ai/components/badge`, `outline`
+  existing `Badge` component (`@repo/ui/components/badge`, `outline`
   variant) with an amber accent (§4).
 - No timers, no effects, no state — a pure presentational component,
   sync-renderable in jsdom.
@@ -484,7 +484,7 @@ imported from `@repo/demo-data` (index table in §3.6).
   (Do not use `run.completed`/`run.failed` in this fixture — rule 7 acts
   regardless of node, and rule 8 is covered by AC7.)
 
-**Shared helpers and presentational component (`packages/ai`)**
+**Shared helpers and presentational component (`packages/ui`)**
 
 - **AC9** `formatDurationMs` returns exactly: `"0 ms"` for `0`, `-5`, and
   `NaN`; `"412 ms"` for `412`; `"999 ms"` for `999`; `"1.0 s"` for `1000`;
@@ -554,8 +554,8 @@ Create:
 
 | Test file | Covers | Imports |
 | --- | --- | --- |
-| `packages/ai/src/lib/format.test.ts` | AC9 | `formatDurationMs` from `@repo/ai/lib/format` (the package vitest config aliases `@repo/ai` → `src`) |
-| `packages/ai/src/components/graph-node.test.tsx` | AC10 | `GraphNode` from `@repo/ai/components/graph-node`; `render, screen, within` from `@testing-library/react` |
+| `packages/ui/src/lib/format.test.ts` | AC9 | `formatDurationMs` from `@repo/ui/lib/format` (the package vitest config aliases `@repo/ui` → `src`) |
+| `packages/ui/src/components/graph-node.test.tsx` | AC10 | `GraphNode` from `@repo/ui/components/graph-node`; `render, screen, within` from `@testing-library/react` |
 | `apps/web/lib/workflow-graph.test.ts` | AC1–AC8 | `workflowStages`, `deriveNodeStates` from `@/lib/workflow-graph`; `roofingDemoRun` from `@repo/demo-data`; `TraceEvent` type from `@repo/contracts` for synthetic fixtures |
 | `apps/web/lib/visible-trace.test.ts` | AC16 | `selectVisibleTrace` from `@/lib/visible-trace`; `RunState` from `@/lib/run-machine`; `DemoState` from `@/lib/demo-playback`; `roofingDemoRun` from `@repo/demo-data` |
 | `apps/web/components/workbench/workflow-graph.test.tsx` | AC11–AC14 | `WorkflowGraph` from `@/components/workbench/workflow-graph`; `roofingDemoRun` from `@repo/demo-data` |

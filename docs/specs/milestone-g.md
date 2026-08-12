@@ -15,9 +15,9 @@ visibly interleaved parallel agent starts, and a distinct rendering for the
 
 In scope:
 
-- A reusable presentational **`TraceRow`** component in `@repo/ai`.
+- A reusable presentational **`TraceRow`** component in `@repo/ui`.
 - A shared **`formatEventTimestamp`** display formatter in
-  `@repo/ai/lib/format` (ms-precision wall-clock time).
+  `@repo/ui/lib/format` (ms-precision wall-clock time).
 - A pure view-derivation module **`apps/web/lib/trace-view.ts`** that maps
   `TraceEvent[]` (frozen contract type) to display-ready row view models,
   including tolerant Zod parsing of the untyped `TraceEvent.data` payloads.
@@ -52,8 +52,8 @@ Out of scope (belongs to other milestones or nobody in v0.1):
 ## 2. File inventory
 
 Placement rule (from the execution plan): reusable presentational pieces live
-in `packages/ai` (`@repo/ai`); app-specific composition, copy, and contract
-awareness live in `apps/web`. `packages/ai` has **no dependency on
+in `packages/ui` (`@repo/ui`); app-specific composition, copy, and contract
+awareness live in `apps/web`. `packages/ui` has **no dependency on
 `@repo/contracts`** — keep it that way: `TraceRow` takes preformatted strings
 and a local tone union, exactly like `GraphNode`/`StatusPill` do.
 
@@ -61,7 +61,7 @@ and a local tone union, exactly like `GraphNode`/`StatusPill` do.
 
 | File | Role |
 | --- | --- |
-| `packages/ai/src/components/trace-row.tsx` | Reusable presentational trace row (`@repo/ai/components/trace-row`): timestamp, tone dot, label, optional node chip / model chip / duration / badge / detail line. No contract imports; props are display strings plus a `TraceRowTone` union defined here. |
+| `packages/ui/src/components/trace-row.tsx` | Reusable presentational trace row (`@repo/ui/components/trace-row`): timestamp, tone dot, label, optional node chip / model chip / duration / badge / detail line. No contract imports; props are display strings plus a `TraceRowTone` union defined here. |
 | `apps/web/lib/trace-view.ts` | Pure derivation, no React/IO: `eventTone`, `toTraceRows`, `traceSummary`, plus local Zod schemas for the untyped `TraceEvent.data` payloads (model info, fallback details). |
 | `apps/web/components/workbench/trace-viewer.tsx` | Client composition component: section region + summary line + `<ol>` of `TraceRow`s, fed by `toTraceRows`. |
 
@@ -69,7 +69,7 @@ and a local tone union, exactly like `GraphNode`/`StatusPill` do.
 
 | File | Change |
 | --- | --- |
-| `packages/ai/src/lib/format.ts` | Add `formatEventTimestamp(isoTimestamp: string): string` alongside `formatDurationMs`. |
+| `packages/ui/src/lib/format.ts` | Add `formatEventTimestamp(isoTimestamp: string): string` alongside `formatDurationMs`. |
 | `apps/web/lib/workbench-content.ts` | Add the `trace` copy block to the `WorkbenchContent` interface and value (exact strings in §3). |
 | `apps/web/components/workbench/result-tabs.tsx` | Trace tab branch: render `<TraceViewer trace={trace} />` when `trace.length > 0`, else keep the existing `EmptyState`. Mirrors the Graph branch. |
 
@@ -82,8 +82,8 @@ and a local tone union, exactly like `GraphNode`/`StatusPill` do.
 
 ### Test files (tester-owned; see §6)
 
-- `packages/ai/src/lib/format.test.ts` (extend)
-- `packages/ai/src/components/trace-row.test.tsx` (create)
+- `packages/ui/src/lib/format.test.ts` (extend)
+- `packages/ui/src/components/trace-row.test.tsx` (create)
 - `apps/web/lib/trace-view.test.ts` (create)
 - `apps/web/components/workbench/trace-viewer.test.tsx` (create)
 - `apps/web/components/workbench/result-tabs.test.tsx` (extend)
@@ -103,7 +103,7 @@ Workbench (state)                                apps/web
                  TraceViewer({ trace })
                    ├─ traceSummary(trace)     → "26 events · 17.1 s"
                    └─ toTraceRows(trace)      → ReadonlyArray<TraceRowView>
-                        └─ <TraceRow …/>      (@repo/ai, strings only)
+                        └─ <TraceRow …/>      (@repo/ui, strings only)
 ```
 
 - The only contract type this milestone consumes is **`TraceEvent`** (and its
@@ -136,7 +136,7 @@ Workbench (state)                                apps/web
   without model info / fallback detail. A malformed trace must never crash
   the viewer.
 
-### 3.2 `formatEventTimestamp` (packages/ai/src/lib/format.ts)
+### 3.2 `formatEventTimestamp` (packages/ui/src/lib/format.ts)
 
 ```ts
 export function formatEventTimestamp(isoTimestamp: string): string
@@ -150,7 +150,7 @@ export function formatEventTimestamp(isoTimestamp: string): string
 - Unparseable input (`Date.parse` → `NaN`) returns the input string
   unchanged — honest degradation for a debugging surface.
 
-### 3.3 `TraceRow` (packages/ai/src/components/trace-row.tsx)
+### 3.3 `TraceRow` (packages/ui/src/components/trace-row.tsx)
 
 ```tsx
 export type TraceRowTone =
@@ -197,7 +197,7 @@ export { TraceRow }
 
 ```ts
 import type { TraceEvent, TraceEventType } from "@repo/contracts";
-import type { TraceRowTone } from "@repo/ai/components/trace-row";
+import type { TraceRowTone } from "@repo/ui/components/trace-row";
 
 export interface TraceRowView {
   readonly id: string;         // event.id (React key)
@@ -399,7 +399,7 @@ semantic queries (roles, accessible names, text) and pure-function
 assertions. No browser, network, screenshots, or pixel checks.
 
 - **AC1 — timestamp formatter.** `formatEventTimestamp` (from
-  `@repo/ai/lib/format`) returns UTC wall-clock time with ms precision:
+  `@repo/ui/lib/format`) returns UTC wall-clock time with ms precision:
   `"2026-08-05T14:03:12.000Z"` → `"14:03:12.000"`;
   `"2026-08-05T14:03:16.104Z"` → `"14:03:16.104"`;
   `"2026-08-05T23:59:59.999Z"` → `"23:59:59.999"`;
@@ -408,7 +408,7 @@ assertions. No browser, network, screenshots, or pixel checks.
   `"not-a-timestamp"` → `"not-a-timestamp"`.
 
 - **AC2 — TraceRow core.** `TraceRow` (from
-  `@repo/ai/components/trace-row`), rendered inside an `<ol>`, is a
+  `@repo/ui/components/trace-row`), rendered inside an `<ol>`, is a
   `listitem` whose text includes the given `timestamp` and `label`; when
   `dateTime` is provided the timestamp text is inside a `<time>` element
   whose `dateTime` attribute equals the prop.
@@ -506,7 +506,7 @@ General rules (repo-wide): test files match `**/*.{test,spec}.{ts,tsx}`;
 import `describe`, `it`, `expect` from `vitest` explicitly (no globals);
 Testing Library imports from `@testing-library/react`
 (`render`, `screen`, `within`) and `@testing-library/user-event` (default
-export) — both are already dev-dependencies in `apps/web` and `packages/ai`.
+export) — both are already dev-dependencies in `apps/web` and `packages/ui`.
 Both packages run Vitest with `environment: "jsdom"` and a setup file that
 loads jest-dom matchers. Prefix test names with the milestone-qualified AC
 (e.g. `"G-AC11: …"`) — plain `ACn` labels already exist in shared test files
@@ -516,16 +516,16 @@ Every component in this milestone is a sync-renderable client component: no
 async server components, no timers, no fake clocks, no network. The only
 `await` needed anywhere is `userEvent` interactions.
 
-### `packages/ai/src/lib/format.test.ts` (extend — AC1)
+### `packages/ui/src/lib/format.test.ts` (extend — AC1)
 
 Add a `describe` for `formatEventTimestamp`, imported from
-`@repo/ai/lib/format` (the package vitest config aliases `@repo/ai` → `src`).
+`@repo/ui/lib/format` (the package vitest config aliases `@repo/ui` → `src`).
 Table-driven `it.each` over the AC1 pairs. Do not modify the existing
 `formatDurationMs` cases.
 
-### `packages/ai/src/components/trace-row.test.tsx` (create — AC2, AC3)
+### `packages/ui/src/components/trace-row.test.tsx` (create — AC2, AC3)
 
-Import `TraceRow` from `@repo/ai/components/trace-row`. Render inside a real
+Import `TraceRow` from `@repo/ui/components/trace-row`. Render inside a real
 list so the `listitem` role resolves:
 
 ```tsx
@@ -540,7 +540,7 @@ render(<ol>{<TraceRow timestamp="14:03:12.000" label="Run accepted" tone="neutra
   render again with none and assert each `queryByText` returns null; assert
   `getByRole("listitem")` has attribute `data-tone` matching the prop.
 - Do not import `@repo/contracts` or anything from `apps/web` in
-  `packages/ai` tests.
+  `packages/ui` tests.
 
 ### `apps/web/lib/trace-view.test.ts` (create — AC4–AC9)
 
@@ -593,7 +593,7 @@ Add one test asserting `workbenchContent.trace` deep-equals the AC15 object.
 
 ### What the developer may rely on
 
-Tests importing `@repo/ai/components/trace-row`, `@/lib/trace-view`, and
+Tests importing `@repo/ui/components/trace-row`, `@/lib/trace-view`, and
 `@/components/workbench/trace-viewer` define the module surface; implement
 exactly the exports named in §3 — no extra public API. Quality gate for the
 milestone: `turbo run lint check-types test` green workspace-wide plus

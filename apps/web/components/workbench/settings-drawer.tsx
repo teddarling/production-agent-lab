@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@repo/ai/components/button";
-import { Drawer } from "@repo/ai/components/drawer";
-import { Label } from "@repo/ai/components/label";
-import { SecretInput } from "@repo/ai/components/secret-input";
+import { Button } from "@repo/ui/components/button";
+import { Drawer } from "@repo/ui/components/drawer";
+import { Label } from "@repo/ui/components/label";
+import { SecretInput } from "@repo/ui/components/secret-input";
 
 import {
   CREDENTIAL_FIELDS,

@@ -17,9 +17,9 @@ is the latest resolved run.
 
 In scope:
 
-- A reusable presentational **ScoreBar** component in `@repo/ai` (metric label
+- A reusable presentational **ScoreBar** component in `@repo/ui` (metric label
   + percent + progressbar semantics), composing the existing `Progress`.
-- Two pure formatters added to `@repo/ai/lib/format`: `formatPercent` and
+- Two pure formatters added to `@repo/ui/lib/format`: `formatPercent` and
   `formatScoreDelta`.
 - A pure view-model module `apps/web/lib/eval-view.ts` that turns an
   `EvalSummary` into display-ready data, plus the selector that decides which
@@ -59,7 +59,7 @@ Out of scope (belongs to other milestones or the runtime lane):
 
 | File | Role |
 | --- | --- |
-| `packages/ai/src/components/score-bar.tsx` | Reusable presentational `ScoreBar` (`li` row: label, percent, progress track). Knows nothing about contracts. |
+| `packages/ui/src/components/score-bar.tsx` | Reusable presentational `ScoreBar` (`li` row: label, percent, progress track). Knows nothing about contracts. |
 | `apps/web/lib/eval-view.ts` | Pure derivation `toEvalView(summary)` + selector `selectVisibleEvalSummary(run, recorded)`. No React, no IO. |
 | `apps/web/components/workbench/eval-panel.tsx` | `EvalPanel` client component: composes the Evals tab surface from the view model, `ScoreBar`, `Badge`, `Button`. |
 
@@ -67,16 +67,16 @@ Out of scope (belongs to other milestones or the runtime lane):
 
 | File | Change |
 | --- | --- |
-| `packages/ai/src/lib/format.ts` | Add `formatPercent` and `formatScoreDelta` (pure, exported). |
+| `packages/ui/src/lib/format.ts` | Add `formatPercent` and `formatScoreDelta` (pure, exported). |
 | `apps/web/lib/workbench-content.ts` | Add the `evals` copy block to `WorkbenchContent` and `workbenchContent` (§3.6). |
 | `apps/web/components/workbench/result-tabs.tsx` | Add optional `evalSummary?: EvalSummary` prop; the `evals` tab renders `EvalPanel` when it is defined, its existing empty state otherwise. |
 | `apps/web/components/workbench/workbench.tsx` | Compute `selectVisibleEvalSummary(state, roofingDemoRun)` and pass it to `ResultTabs` (conditional-spread pattern already used for optional props elsewhere in the repo). |
 
 Placement rationale (matches the plan's global constraint): `ScoreBar` and the
-formatters are reusable presentational/display pieces → `@repo/ai`. The view
+formatters are reusable presentational/display pieces → `@repo/ui`. The view
 model, copy, selector, and `EvalPanel` are workbench-specific composition →
-`apps/web`. Import components via `@repo/ai/components/<name>` and the
-formatters via `@repo/ai/lib/format`.
+`apps/web`. Import components via `@repo/ui/components/<name>` and the
+formatters via `@repo/ui/lib/format`.
 
 No new dependencies. No Effect usage — everything here is pure derivation and
 idiomatic React; there is no new effectful boundary.
@@ -91,7 +91,7 @@ idiomatic React; there is no new effectful boundary.
 
 ## 3. Behavior
 
-### 3.1 Formatters (`packages/ai/src/lib/format.ts`)
+### 3.1 Formatters (`packages/ui/src/lib/format.ts`)
 
 Both follow the file's existing conventions: pure, total, malformed input
 degrades to a safe value, JSDoc on each export.
@@ -116,7 +116,7 @@ degrades to a safe value, JSDoc on each export.
 - Examples: `0.04` → `"+4.0 pts"`, `-0.025` → `"-2.5 pts"`, `0` →
   `"+0.0 pts"`, `-0.0004` → `"+0.0 pts"`, `0.114` → `"+11.4 pts"`.
 
-### 3.2 `ScoreBar` (`packages/ai/src/components/score-bar.tsx`)
+### 3.2 `ScoreBar` (`packages/ui/src/components/score-bar.tsx`)
 
 Purely presentational, contract-free, styled with tokens only. Signature:
 
@@ -144,7 +144,7 @@ function ScoreBar({
 ### 3.3 View model (`apps/web/lib/eval-view.ts`)
 
 Pure module (no React, no IO), mirroring the `trace-view.ts` pattern. Imports
-`EvalSummary` from `@repo/contracts`, formatters from `@repo/ai/lib/format`,
+`EvalSummary` from `@repo/contracts`, formatters from `@repo/ui/lib/format`,
 `RunState`/`selectLatestResult` from `@/lib/run-machine`, and `RecordedRun`
 from `@repo/demo-data`.
 
@@ -247,7 +247,7 @@ border-border bg-card p-4`.
   `text-lg font-medium tabular-nums text-muted-foreground`, caption
   `evals.baselineLabel` in `text-xs text-muted-foreground`.
 - Delta badge (only when `view.delta` is defined): `Badge` from
-  `@repo/ai/components/badge`, `variant="outline"`, whose text content is
+  `@repo/ui/components/badge`, `variant="outline"`, whose text content is
   `view.delta.text` followed by a space and `evals.deltaSuffix` (renders as
   `+4.0 pts vs baseline`). Tone classes by `view.delta.tone`:
   - `positive`: `border-emerald-500/40 text-emerald-600 dark:text-emerald-400`
@@ -269,7 +269,7 @@ gap-3">` containing one `ScoreBar` per `view.metrics` entry, in order,
   `<p className="text-sm text-muted-foreground">{evals.noFailures}</p>`. No
   button, no list.
 - Otherwise: a toggle + conditionally rendered list.
-  - Toggle: the shared `Button` (`@repo/ai/components/button`),
+  - Toggle: the shared `Button` (`@repo/ui/components/button`),
     `variant="outline"`, `size="sm"`, `type="button"`, text
     `view.failuresToggleLabel` (e.g. `2 failing cases`), with
     `aria-expanded={open}` and `aria-controls` pointing at the list's id
@@ -400,7 +400,7 @@ summary" below means `roofingDemoRun.evalSummary` imported from
 completeness 0.92 / groundedness 0.88 / structure 0.96 / actionability 0.85,
 overall 0.9, baseline 0.86, failures `brief-007` and `brief-011`).
 
-- **AC1 — formatPercent.** `formatPercent` (from `@repo/ai/lib/format`)
+- **AC1 — formatPercent.** `formatPercent` (from `@repo/ui/lib/format`)
   returns `"0%"` for `0`, `"100%"` for `1`, `"92%"` for `0.92`, `"86%"` for
   `0.856`, `"0%"` for `-0.2`, `"100%"` for `1.4`, and `"0%"` for `Number.NaN`.
 - **AC2 — formatScoreDelta.** `formatScoreDelta` returns `"+4.0 pts"` for
@@ -495,8 +495,8 @@ server components, no network).
 
 | Test file | Covers | Imports |
 | --- | --- | --- |
-| `packages/ai/src/lib/format.test.ts` (extend existing) | AC1, AC2 | `formatPercent`, `formatScoreDelta` from `@repo/ai/lib/format` |
-| `packages/ai/src/components/score-bar.test.tsx` (new) | AC3, AC4 | `ScoreBar` from `./score-bar`; `render`, `screen` from `@testing-library/react` |
+| `packages/ui/src/lib/format.test.ts` (extend existing) | AC1, AC2 | `formatPercent`, `formatScoreDelta` from `@repo/ui/lib/format` |
+| `packages/ui/src/components/score-bar.test.tsx` (new) | AC3, AC4 | `ScoreBar` from `./score-bar`; `render`, `screen` from `@testing-library/react` |
 | `apps/web/lib/eval-view.test.ts` (new) | AC5–AC9 | `toEvalView`, `selectVisibleEvalSummary` from `@/lib/eval-view`; `roofingDemoRun` from `@repo/demo-data`; types from `@repo/contracts` for local fixtures |
 | `apps/web/components/workbench/eval-panel.test.tsx` (new) | AC10–AC14 | `EvalPanel` from `@/components/workbench/eval-panel`; `roofingDemoRun` from `@repo/demo-data`; `render`, `screen`, `within` from `@testing-library/react`; `userEvent` from `@testing-library/user-event` |
 | `apps/web/components/workbench/result-tabs.test.tsx` (extend existing) | AC15 | `ResultTabs` from `@/components/workbench/result-tabs`; follow the existing Milestone F/G sections' structure — activate the tab before asserting, since Radix unmounts inactive tab content |
@@ -505,8 +505,8 @@ server components, no network).
 Notes for the tester:
 
 - Path alias `@/` resolves to `apps/web/` in that workspace's Vitest config;
-  packages/ai tests may import siblings relatively (see
-  `progress.test.tsx`) or via `@repo/ai/...` self-exports (see
+  packages/ui tests may import siblings relatively (see
+  `progress.test.tsx`) or via `@repo/ui/...` self-exports (see
   `format.test.ts`).
 - `roofingDemoRun.evalSummary` is typed optional on `RecordedRun`; tests
   should narrow it once (e.g. throw if `undefined`) before reusing it as the

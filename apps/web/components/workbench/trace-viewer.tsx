@@ -1,7 +1,7 @@
 "use client";
 
 import type { TraceEvent } from "@repo/contracts";
-import { TraceRow } from "@repo/ai/components/trace-row";
+import { TraceRow } from "@repo/ui/components/trace-row";
 
 import { toTraceRows, traceSummary } from "@/lib/trace-view";
 import { workbenchContent } from "@/lib/workbench-content";

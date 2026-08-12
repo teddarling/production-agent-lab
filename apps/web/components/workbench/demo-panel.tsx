@@ -1,10 +1,10 @@
 "use client";
 
 import type { TraceEvent, TraceEventType } from "@repo/contracts";
-import { Button } from "@repo/ai/components/button";
-import { Progress } from "@repo/ai/components/progress";
-import { StatusPill } from "@repo/ai/components/status-pill";
-import { cn } from "@repo/ai/lib/utils";
+import { Button } from "@repo/ui/components/button";
+import { Progress } from "@repo/ui/components/progress";
+import { StatusPill } from "@repo/ui/components/status-pill";
+import { cn } from "@repo/ui/lib/utils";
 
 import { revealedEvents } from "@/lib/demo-playback";
 import type { DemoState } from "@/lib/demo-playback";

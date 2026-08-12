@@ -6,7 +6,7 @@
  */
 import type { EvalSummary } from "@repo/contracts";
 import type { RecordedRun } from "@repo/demo-data";
-import { formatPercent, formatScoreDelta } from "@repo/ai/lib/format";
+import { formatPercent, formatScoreDelta } from "@repo/ui/lib/format";
 
 import { selectLatestResult } from "@/lib/run-machine";
 import type { RunState } from "@/lib/run-machine";

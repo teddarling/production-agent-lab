@@ -1,7 +1,7 @@
 "use client";
 
 import type { ProviderId } from "@repo/contracts";
-import { NativeSelect } from "@repo/ai/components/native-select";
+import { NativeSelect } from "@repo/ui/components/native-select";
 
 import {
   CHAIN_SLOTS,

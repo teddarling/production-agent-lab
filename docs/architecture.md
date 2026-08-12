@@ -8,13 +8,13 @@ Production Agent Lab is a Turborepo monorepo. `apps/web` is the product: a Next.
 
 ```mermaid
 flowchart LR
-  W["apps/web"] --> AI["@repo/ai"]
+  W["apps/web"] --> AI["@repo/ui"]
   W --> C["@repo/contracts"]
   W --> D["@repo/demo-data"]
   D --> C
 ```
 
-`@repo/ai` holds reusable presentational components (trace rows, status pills, graph nodes, score bars); app-specific composition stays in `apps/web`. `@repo/demo-data` holds the recorded run, typed against the same contract as a live one.
+`@repo/ui` holds reusable presentational components (trace rows, status pills, graph nodes, score bars); app-specific composition stays in `apps/web`. `@repo/demo-data` holds the recorded run, typed against the same contract as a live one.
 
 ## Request lifecycle
 
@@ -82,8 +82,7 @@ Credentials never leave React state until a run is submitted. `toProviderCredent
 | Package                      | Responsibility                                                              |
 | ---------------------------- | --------------------------------------------------------------------------- |
 | `apps/web`                   | The product: landing page, workbench, `POST /api/agent/run`, all app logic. |
-| `apps/docs`                  | Untouched Turborepo template placeholder; not part of the product.          |
-| `packages/ai`                | `@repo/ai` — shared shadcn/ui (new-york) components on Tailwind CSS v4.     |
+| `packages/ui`                | `@repo/ui` — shared shadcn/ui (new-york) components on Tailwind CSS v4.     |
 | `packages/contracts`         | `@repo/contracts` — frozen, types-only contract owned by the runtime lane.  |
 | `packages/demo-data`         | `@repo/demo-data` — the recorded roofing run and its eval summary.          |
 | `packages/eslint-config`     | Shared ESLint configuration.                                                |

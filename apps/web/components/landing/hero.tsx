@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Badge } from "@repo/ai/components/badge";
-import { Button } from "@repo/ai/components/button";
+import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
 
 export interface HeroProps {
   readonly eyebrow: string;

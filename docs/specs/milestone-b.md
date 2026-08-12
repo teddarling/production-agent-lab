@@ -10,7 +10,7 @@ Governing constraints (from `docs/plan/claude-execution-plan.md` and
 crosses boundaries as `@repo/contracts` types validated by the Zod schemas in
 `apps/web/lib/schemas.ts`; Effect at effectful boundaries (API route, parsing
 pipeline) with typed errors, idiomatic React in the tree; reusable
-presentational pieces in `@repo/ai`, composition in `apps/web`; no persistence
+presentational pieces in `@repo/ui`, composition in `apps/web`; no persistence
 of anything user-entered; no credentials in logs, traces, or responses; pnpm
 only; no new external assets, fonts, images, or CDN references.
 
@@ -37,7 +37,7 @@ Milestone B delivers the workbench application shell and the run API:
    JSON tab renders the pretty-printed payload. (This is the one tab whose real
    content ships in B; with the stub adapter, the failed-run payload is the
    demonstrable end-to-end path.)
-6. **New `@repo/ai` primitives** — `tabs`, `label`, `textarea`,
+6. **New `@repo/ui` primitives** — `tabs`, `label`, `textarea`,
    `native-select`, `status-pill`, `empty-state` (reused by milestones C–H).
 
 ### Out of scope (belongs to other milestones)
@@ -69,7 +69,7 @@ Milestone B delivers the workbench application shell and the run API:
   runtime-lane package.
 
 **No dependency changes are needed.** `apps/web` already has `effect`, `zod`,
-`@repo/contracts`, `@repo/ai`, and the test stack; `packages/ai` already has
+`@repo/contracts`, `@repo/ui`, and the test stack; `packages/ui` already has
 `radix-ui` and `lucide-react`. Do not edit any `package.json` or the catalog.
 
 ---
@@ -78,16 +78,16 @@ Milestone B delivers the workbench application shell and the run API:
 
 All files are **new**; no existing file is modified in this milestone.
 
-### `packages/ai` — reusable presentational primitives
+### `packages/ui` — reusable presentational primitives
 
 | File | Role |
 | --- | --- |
-| `packages/ai/src/components/tabs.tsx` | Standard shadcn/ui (new-york) `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` built on `import { Tabs as TabsPrimitive } from "radix-ui"`. Exposes proper `tablist`/`tab`/`tabpanel` semantics. |
-| `packages/ai/src/components/label.tsx` | Standard shadcn/ui `Label` on `radix-ui`'s Label primitive. |
-| `packages/ai/src/components/textarea.tsx` | Standard shadcn/ui `Textarea` (`React.ComponentProps<"textarea">`, token-styled). |
-| `packages/ai/src/components/native-select.tsx` | Styled **native** `<select>` (`NativeSelect`) — wrapper `div.relative` + `select` with `appearance-none` and a `lucide-react` `ChevronDown` icon (`aria-hidden`, `pointer-events-none`). Native select is chosen over Radix Select deliberately: it is fully keyboard/AT accessible and reliably testable in jsdom with `userEvent.selectOptions`. Spreads `React.ComponentProps<"select">`. |
-| `packages/ai/src/components/status-pill.tsx` | `StatusPill` — run/node status pill (§3.6). Reused later by graph nodes (F) and trace rows (G). |
-| `packages/ai/src/components/empty-state.tsx` | `EmptyState` — quiet dashed placeholder panel with `title` + `description` (§3.6). Reused by every not-yet-populated tab. |
+| `packages/ui/src/components/tabs.tsx` | Standard shadcn/ui (new-york) `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` built on `import { Tabs as TabsPrimitive } from "radix-ui"`. Exposes proper `tablist`/`tab`/`tabpanel` semantics. |
+| `packages/ui/src/components/label.tsx` | Standard shadcn/ui `Label` on `radix-ui`'s Label primitive. |
+| `packages/ui/src/components/textarea.tsx` | Standard shadcn/ui `Textarea` (`React.ComponentProps<"textarea">`, token-styled). |
+| `packages/ui/src/components/native-select.tsx` | Styled **native** `<select>` (`NativeSelect`) — wrapper `div.relative` + `select` with `appearance-none` and a `lucide-react` `ChevronDown` icon (`aria-hidden`, `pointer-events-none`). Native select is chosen over Radix Select deliberately: it is fully keyboard/AT accessible and reliably testable in jsdom with `userEvent.selectOptions`. Spreads `React.ComponentProps<"select">`. |
+| `packages/ui/src/components/status-pill.tsx` | `StatusPill` — run/node status pill (§3.6). Reused later by graph nodes (F) and trace rows (G). |
+| `packages/ui/src/components/empty-state.tsx` | `EmptyState` — quiet dashed placeholder panel with `title` + `description` (§3.6). Reused by every not-yet-populated tab. |
 
 These are presentational only: no fetch, no Effect, no app copy — all text
 arrives via props (except `StatusPill` default labels).
@@ -111,14 +111,14 @@ arrives via props (except `StatusPill` default labels).
 | `apps/web/components/workbench/brief-form.tsx` | Client-brief textarea, "Use example brief", "Run System", status pill region, failure alert (§3.3). Props-driven; no fetch. |
 | `apps/web/components/workbench/result-tabs.tsx` | Bottom tab strip + panels; renders `EmptyState`s and the JSON payload view (§3.4). Props-driven. |
 
-Placement rule applied: everything under `packages/ai` is generic and
+Placement rule applied: everything under `packages/ui` is generic and
 app-agnostic; everything carrying workbench copy, state, contracts, or IO
 lives in `apps/web`.
 
 ### Test files (created by the Tester — see §6)
 
-`packages/ai/src/components/status-pill.test.tsx`,
-`packages/ai/src/components/empty-state.test.tsx`,
+`packages/ui/src/components/status-pill.test.tsx`,
+`packages/ui/src/components/empty-state.test.tsx`,
 `apps/web/lib/workbench-content.test.ts`,
 `apps/web/lib/run-machine.test.ts`,
 `apps/web/lib/run-client.test.ts`,
@@ -366,7 +366,7 @@ export async function executeRun(request: AgentRunRequest): Promise<RunCompletio
 **Result tabs** (`result-tabs.tsx`, props `{ result?: AgentRunResult }` fed
 from `selectLatestResult`):
 
-- `@repo/ai` `Tabs` with `defaultValue="graph"`. `TabsList` contains five
+- `@repo/ui` `Tabs` with `defaultValue="graph"`. `TabsList` contains five
   `TabsTrigger`s labeled, in order: `Graph`, `Trace`, `Architecture`, `Evals`,
   `JSON`. Radix provides `tablist`/`tab`/`tabpanel` roles and keyboard
   navigation; the tabpanel's accessible name is its tab's label. Note: Radix
@@ -498,9 +498,9 @@ the adapter; the JSON-read step is `Effect.tryPromise` mapped to
 `Effect.catchTags`) to the envelope rows above. The route never logs or echoes
 `credentials`.
 
-### 3.6 `@repo/ai` component contracts
+### 3.6 `@repo/ui` component contracts
 
-**`StatusPill`** (`packages/ai/src/components/status-pill.tsx`):
+**`StatusPill`** (`packages/ui/src/components/status-pill.tsx`):
 
 ```ts
 export type StatusPillStatus =
@@ -524,7 +524,7 @@ Default labels: `idle` → `Idle`, `waiting` → `Waiting`, `running` →
 `Approval`. The `waiting` status exists now because milestone F's graph nodes
 need it; B's UI uses the other five.
 
-**`EmptyState`** (`packages/ai/src/components/empty-state.tsx`):
+**`EmptyState`** (`packages/ui/src/components/empty-state.tsx`):
 
 ```ts
 export function EmptyState(props: {
@@ -558,7 +558,7 @@ contract type may be defined anywhere else.
 
 References gathered from 21st.dev and distilled (no external assets, fonts,
 images, or CDN references may be used — everything below is expressed in
-existing Tailwind v4 / shadcn tokens from `packages/ai/src/styles/globals.css`):
+existing Tailwind v4 / shadcn tokens from `packages/ui/src/styles/globals.css`):
 
 1. **"Workbench Sidebar" (nexus-ui)** — dense internal-tool rail: a fixed-width
    left column of compact, stacked field groups under small uppercase section
@@ -770,8 +770,8 @@ rendering the default export of `apps/web/app/workbench/page.tsx`.
   resolves `200`, and the full response body text contains **neither**
   credential string.
 
-**`@repo/ai` primitives** (tests live in `packages/ai`, import via
-`@repo/ai/components/...`)
+**`@repo/ui` primitives** (tests live in `packages/ui`, import via
+`@repo/ui/components/...`)
 
 - **AC20** — `StatusPill`: for each of the six statuses (`idle`, `waiting`,
   `running`, `completed`, `failed`, `approval`) it renders visible text equal
@@ -788,7 +788,7 @@ rendering the default export of `apps/web/app/workbench/page.tsx`.
 ## 6. Test guidance
 
 Test files match `**/*.{test,spec}.{ts,tsx}` (both Vitest configs already
-include this; `packages/ai` scopes it to `src/`). Import `describe` / `it` /
+include this; `packages/ui` scopes it to `src/`). Import `describe` / `it` /
 `expect` / `vi` / `afterEach` from `vitest` explicitly — no globals. The
 Tester may create **only** test files, so all fixtures and helpers live inline
 inside them. Components under test are all synchronously renderable in jsdom
@@ -803,13 +803,13 @@ same pattern as the milestone A tests in `apps/web/app/page.test.tsx`).
 | `apps/web/lib/run-machine.test.ts` | AC15 | `runReducer`, `initialRunState`, `selectLatestResult` from `@/lib/run-machine` |
 | `apps/web/lib/runtime/stub-adapter.test.ts` | AC16 | `stubRuntimeAdapter`, `RUNTIME_NOT_INTEGRATED_CODE`, `RUNTIME_NOT_INTEGRATED_MESSAGE` from `@/lib/runtime/stub-adapter`; `Effect` from `effect`; `agentRunResultSchema` from `@/lib/schemas` |
 | `apps/web/app/api/agent/run/route.test.ts` | AC17–AC19 | `POST` from `@/app/api/agent/run/route`; `agentRunResultSchema` from `@/lib/schemas`; `apiErrorEnvelopeSchema` from `@/lib/api-error` |
-| `packages/ai/src/components/status-pill.test.tsx` | AC20 | `StatusPill` from `@repo/ai/components/status-pill` |
-| `packages/ai/src/components/empty-state.test.tsx` | AC21 | `EmptyState` from `@repo/ai/components/empty-state` |
+| `packages/ui/src/components/status-pill.test.tsx` | AC20 | `StatusPill` from `@repo/ui/components/status-pill` |
+| `packages/ui/src/components/empty-state.test.tsx` | AC21 | `EmptyState` from `@repo/ui/components/empty-state` |
 
 Practical notes:
 
 - **Aliases**: `@/…` resolves to `apps/web/` in the web Vitest config;
-  `@repo/ai/...` resolves to `packages/ai/src/...` in the ai Vitest config.
+  `@repo/ui/...` resolves to `packages/ui/src/...` in the ai Vitest config.
 - **Stubbing fetch** (AC10–AC14): use
   `vi.stubGlobal("fetch", vi.fn(...))` and `vi.unstubAllGlobals()` in
   `afterEach`. Node's `Request`/`Response`/`fetch` globals are available

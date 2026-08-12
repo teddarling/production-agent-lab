@@ -168,8 +168,7 @@ describe("README.md", () => {
 
     for (const token of [
       "apps/web",
-      "apps/docs",
-      "packages/ai",
+      "packages/ui",
       "packages/contracts",
       "packages/demo-data",
       "packages/eslint-config",

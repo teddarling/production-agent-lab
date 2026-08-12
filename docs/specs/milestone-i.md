@@ -66,7 +66,7 @@ package source code changes.** No new dependencies.
 | `apps/web/docs.test.ts` | create (tester) | Verifies `docs/architecture.md` + `docs/security.md` criteria (AC18–AC22). |
 
 **Components**: none. This milestone ships no React components, so nothing is
-added to `packages/ai` (reusable presentational) or `apps/web` (composition).
+added to `packages/ui` (reusable presentational) or `apps/web` (composition).
 The test files live in `apps/web` purely because that workspace already runs
 Vitest with the right include pattern (`**/*.{test,spec}.{ts,tsx}`) and
 already depends on `@repo/demo-data` and the content modules the tests
@@ -244,7 +244,7 @@ All three tokens — `approval_required`, `approval.required`, "Approval
 Gate" — must appear.
 
 **Project structure.** A fenced tree (language tag `text`) with one-line
-annotations, at minimum these paths: `apps/web`, `apps/docs`, `packages/ai`,
+annotations, at minimum these paths: `apps/web`, `apps/docs`, `packages/ui`,
 `packages/contracts`, `packages/demo-data`, `packages/eslint-config`,
 `packages/typescript-config`. The `packages/contracts` line must carry the
 word "frozen" (e.g. "typed contract — frozen, owned by the runtime lane").
@@ -278,7 +278,7 @@ schemas with `satisfies z.ZodType` so drift fails typecheck; Effect confined
 to effectful boundaries (the API route) while the React tree stays idiomatic;
 a pure reducer for the run lifecycle; copy in typed content modules shared by
 components and tests; a recorded demo instead of a mocked backend; shared
-presentational UI in `@repo/ai`. Link to the decision records directory
+presentational UI in `@repo/ui`. Link to the decision records directory
 `docs/decisions/` (both existing records: `0001-contracts-shim.md`,
 `0002-shared-ui-package-is-ai.md`).
 
@@ -316,7 +316,7 @@ Content requirements per section:
   the product; all runtime-facing data crosses one frozen, types-only
   contract (`@repo/contracts`); the UI lane and runtime lane meet only at
   that boundary. A `mermaid` flowchart of package dependencies
-  (`apps/web` → `@repo/ai`, `@repo/contracts`, `@repo/demo-data`;
+  (`apps/web` → `@repo/ui`, `@repo/contracts`, `@repo/demo-data`;
   `@repo/demo-data` → `@repo/contracts`).
 - **Request lifecycle** — a `mermaid` sequence diagram plus prose covering:
   Workbench builds an `AgentRunRequest` (brief + strategy/overrides +
@@ -348,7 +348,7 @@ Content requirements per section:
   of the recorded trace feeding the same surfaces; credentials kept in React
   state and shaped into the contract only at request time.
 - **Package map** — a table of workspace packages (`apps/web`, `apps/docs`,
-  `packages/ai`, `packages/contracts`, `packages/demo-data`,
+  `packages/ui`, `packages/contracts`, `packages/demo-data`,
   `packages/eslint-config`, `packages/typescript-config`) with a one-line
   responsibility each; contracts marked frozen/runtime-lane-owned.
 - **Testing strategy** — Vitest + Testing Library in jsdom, semantic queries;
@@ -559,7 +559,7 @@ Conventions used by every criterion:
 - **AC11 — Human-in-the-loop tokens.** `readme` contains `approval_required`,
   `approval.required`, and `Approval Gate`.
 - **AC12 — Project structure.** `readme` contains all of: `apps/web`,
-  `apps/docs`, `packages/ai`, `packages/contracts`, `packages/demo-data`,
+  `apps/docs`, `packages/ui`, `packages/contracts`, `packages/demo-data`,
   `packages/eslint-config`, `packages/typescript-config`, and matches
   `/frozen/i`.
 - **AC13 — pnpm-only local setup.** `readme` contains `pnpm install`,

@@ -1,12 +1,12 @@
 "use client";
 
-import { Button } from "@repo/ai/components/button";
-import { Label } from "@repo/ai/components/label";
+import { Button } from "@repo/ui/components/button";
+import { Label } from "@repo/ui/components/label";
 import {
   StatusPill,
   type StatusPillStatus,
-} from "@repo/ai/components/status-pill";
-import { Textarea } from "@repo/ai/components/textarea";
+} from "@repo/ui/components/status-pill";
+import { Textarea } from "@repo/ui/components/textarea";
 
 import type { RunState } from "@/lib/run-machine";
 import { workbenchContent } from "@/lib/workbench-content";

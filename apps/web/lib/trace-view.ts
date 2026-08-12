@@ -7,8 +7,8 @@
  * throws.
  */
 import type { TraceEvent, TraceEventType } from "@repo/contracts";
-import type { TraceRowTone } from "@repo/ai/components/trace-row";
-import { formatDurationMs, formatEventTimestamp } from "@repo/ai/lib/format";
+import type { TraceRowTone } from "@repo/ui/components/trace-row";
+import { formatDurationMs, formatEventTimestamp } from "@repo/ui/lib/format";
 import { z } from "zod";
 
 import { workbenchContent } from "@/lib/workbench-content";

@@ -1,8 +1,8 @@
 "use client";
 
-import { Label } from "@repo/ai/components/label";
-import { NativeSelect } from "@repo/ai/components/native-select";
-import { SegmentedControl } from "@repo/ai/components/segmented-control";
+import { Label } from "@repo/ui/components/label";
+import { NativeSelect } from "@repo/ui/components/native-select";
+import { SegmentedControl } from "@repo/ui/components/segmented-control";
 
 import { RoutingChainFields } from "@/components/workbench/routing-chain-fields";
 import { STRATEGY_OPTIONS, selectStrategyOption } from "@/lib/provider-config";

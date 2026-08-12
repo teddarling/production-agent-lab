@@ -36,7 +36,7 @@ In scope:
 - **Post-demo affordance.** "Run Live With Your API Key" opens the existing
   BYOK settings drawer.
 - **One reusable presentational component.** `Progress` (determinate progress
-  bar) in `@repo/ai`.
+  bar) in `@repo/ui`.
 
 ### Out of scope (belongs to other milestones)
 
@@ -71,10 +71,10 @@ In scope:
 | File | Role |
 | --- | --- |
 | `packages/demo-data/src/roofing-run.ts` | The recorded run: `export const roofingDemoRun: RecordedRun`. Pure data, no logic. Types come from the existing `RecordedRun` interface (which imports `@repo/contracts`). |
-| `packages/ai/src/components/progress.tsx` | **Reusable presentational** (`@repo/ai`): determinate progress bar with proper `progressbar` semantics. Takes plain props (`value`, `max`, `label`) — no `@repo/contracts` dependency, so it stays generic (Milestone H can reuse it for score bars). |
+| `packages/ui/src/components/progress.tsx` | **Reusable presentational** (`@repo/ui`): determinate progress bar with proper `progressbar` semantics. Takes plain props (`value`, `max`, `label`) — no `@repo/contracts` dependency, so it stays generic (Milestone H can reuse it for score bars). |
 | `apps/web/lib/demo-playback.ts` | Pure module (no React, no IO, no Effect): playback constants, `playbackDelaysMs`, the demo state machine (`DemoState`, `DemoAction`, `initialDemoState`, `demoReducer`), and the `revealedEvents` selector. |
 | `apps/web/lib/use-demo-playback.ts` | React hook owning the playback timers. The only place `setTimeout` is called for demo mode. |
-| `apps/web/components/workbench/demo-panel.tsx` | **App composition** (`apps/web`): the demo panel shown below the brief form — playing state (notice, progress, event feed) and done state (notice, "Run Live With Your API Key"). Knows `TraceEvent` and `DemoState`; therefore not a `@repo/ai` component. |
+| `apps/web/components/workbench/demo-panel.tsx` | **App composition** (`apps/web`): the demo panel shown below the brief form — playing state (notice, progress, event feed) and done state (notice, "Run Live With Your API Key"). Knows `TraceEvent` and `DemoState`; therefore not a `@repo/ui` component. |
 
 ### Modify
 
@@ -86,7 +86,7 @@ In scope:
 | `apps/web/components/workbench/workbench.tsx` | Wire the demo: import `roofingDemoRun`, use the playback hook, render `DemoPanel` between `BriefForm` and `ResultTabs`, handle try-demo / run-live / live-run-resets-demo. |
 
 Component placement rule applied: `Progress` is generic presentational →
-`@repo/ai` (import as `@repo/ai/components/progress`). `DemoPanel` composes
+`@repo/ui` (import as `@repo/ui/components/progress`). `DemoPanel` composes
 app state and contract types → `apps/web/components/workbench`.
 
 ---
@@ -401,7 +401,7 @@ section. Exact strings (normative):
 The playing-state counter text is rendered by `DemoPanel` (not content data)
 in the exact format `Event {revealed} of {total}`, e.g. `Event 3 of 26`.
 
-### 3.5 Progress component (`packages/ai/src/components/progress.tsx`)
+### 3.5 Progress component (`packages/ui/src/components/progress.tsx`)
 
 ```tsx
 function Progress({
@@ -427,8 +427,8 @@ export { Progress };
 - Inner indicator: `aria-hidden`, `data-slot="progress-indicator"`, inline
   `width: {percent}%` where `percent = max > 0 ? (clamped / max) * 100 : 0`.
 - Styling per §4. No `@repo/contracts` import; follows the existing
-  `@repo/ai` component style (function component, `cn` from
-  `@repo/ai/lib/utils`).
+  `@repo/ui` component style (function component, `cn` from
+  `@repo/ui/lib/utils`).
 
 ### 3.6 Demo panel (`apps/web/components/workbench/demo-panel.tsx`)
 
@@ -731,7 +731,7 @@ Test files to create (all match `**/*.{test,spec}.{ts,tsx}`; import
 | `packages/demo-data/src/index.test.ts` | AC1, AC4–AC10 (pure data invariants; no Zod, no DOM) | node (package's vitest config) |
 | `apps/web/lib/demo-run.test.ts` | AC2, AC3, AC23 (needs `workbenchContent` and `schemas.ts`) | jsdom (app config; no DOM APIs used) |
 | `apps/web/lib/demo-playback.test.ts` | AC11–AC13 | jsdom (pure functions) |
-| `packages/ai/src/components/progress.test.tsx` | AC14 | jsdom (ai package config, same setup as existing component tests) |
+| `packages/ui/src/components/progress.test.tsx` | AC14 | jsdom (ai package config, same setup as existing component tests) |
 | `apps/web/app/workbench/demo-mode.test.tsx` | AC15–AC22 | jsdom |
 
 Imports:
@@ -746,7 +746,7 @@ Imports:
   `@/lib/demo-playback`; `roofingDemoRun` from `@repo/demo-data` for the
   real-trace case; build synthetic `TraceEvent[]` fixtures inline (valid
   `type` values, ISO timestamps).
-- `packages/ai/src/components/progress.test.tsx`:
+- `packages/ui/src/components/progress.test.tsx`:
   `import { Progress } from "./progress";` with
   `render`/`screen` from `@testing-library/react` (mirror the existing
   `status-pill.test.tsx` conventions in that package).

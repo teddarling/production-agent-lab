@@ -1,1 +1,1 @@
-export { default } from "@repo/ai/postcss.config";
+export { default } from "@repo/ui/postcss.config";

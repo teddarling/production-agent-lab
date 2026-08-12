@@ -23,7 +23,7 @@ workbench:
 - Keys attach to `AgentRunRequest.credentials` **at request time only**:
   empty/whitespace-only keys are dropped, and the `credentials` property is
   omitted entirely when no key is configured.
-- New reusable presentational pieces in `@repo/ai`: a generic `Drawer`, a
+- New reusable presentational pieces in `@repo/ui`: a generic `Drawer`, a
   base `Input`, and a masked `SecretInput` with reveal toggle.
 - A "Clear all keys" action, a "Done" close action, and a configured-key
   count badge on the header trigger.
@@ -54,16 +54,16 @@ workbench:
 
 ## 2. File inventory
 
-### Create — `packages/ai` (reusable presentational, no app knowledge)
+### Create — `packages/ui` (reusable presentational, no app knowledge)
 
 | File | Role |
 | --- | --- |
-| `packages/ai/src/components/input.tsx` | Base shadcn (new-york) `Input` primitive. Mirrors the existing `Textarea` styling idiom. Needed by `SecretInput`; reusable everywhere. |
-| `packages/ai/src/components/secret-input.tsx` | `SecretInput`: masked (`type="password"`) input with a trailing icon button that toggles visibility. Generic — knows nothing about providers. |
-| `packages/ai/src/components/drawer.tsx` | `Drawer`: controlled right-side sheet with overlay, header (title + optional description), scrollable body, optional pinned footer, close button, Escape-to-close, focus-on-open. Generic — knows nothing about credentials. |
+| `packages/ui/src/components/input.tsx` | Base shadcn (new-york) `Input` primitive. Mirrors the existing `Textarea` styling idiom. Needed by `SecretInput`; reusable everywhere. |
+| `packages/ui/src/components/secret-input.tsx` | `SecretInput`: masked (`type="password"`) input with a trailing icon button that toggles visibility. Generic — knows nothing about providers. |
+| `packages/ui/src/components/drawer.tsx` | `Drawer`: controlled right-side sheet with overlay, header (title + optional description), scrollable body, optional pinned footer, close button, Escape-to-close, focus-on-open. Generic — knows nothing about credentials. |
 
-Imported by the app as `@repo/ai/components/input`,
-`@repo/ai/components/secret-input`, `@repo/ai/components/drawer` (the
+Imported by the app as `@repo/ui/components/input`,
+`@repo/ui/components/secret-input`, `@repo/ui/components/drawer` (the
 package's `./components/*` export map already covers these).
 
 ### Create — `apps/web` (composition + pure app logic)
@@ -84,9 +84,9 @@ package's `./components/*` export map already covers these).
 ### Placement rationale
 
 `Drawer`, `Input`, and `SecretInput` are provider-agnostic presentational
-building blocks → `@repo/ai`. Everything that knows about the five
+building blocks → `@repo/ui`. Everything that knows about the five
 providers, the copy, or the run request is app composition → `apps/web`.
-No new dependencies anywhere: `@repo/ai` already has `lucide-react` for the
+No new dependencies anywhere: `@repo/ui` already has `lucide-react` for the
 icons; the header trigger in `apps/web` is text-only (no icon) so `apps/web`
 gains no dependency.
 
@@ -184,7 +184,7 @@ Rules:
   form-state-at-the-boundary check; the HTTP boundary itself is already
   validated server-side by `agentRunRequestSchema`).
 
-### 3.3 `Drawer` (`packages/ai/src/components/drawer.tsx`)
+### 3.3 `Drawer` (`packages/ui/src/components/drawer.tsx`)
 
 ```ts
 export interface DrawerProps {
@@ -231,7 +231,7 @@ Behavior:
   is intentionally not AC-covered (the overlay is `aria-hidden`, so no
   semantic query reaches it).
 
-### 3.4 `Input` and `SecretInput` (`packages/ai`)
+### 3.4 `Input` and `SecretInput` (`packages/ui`)
 
 `Input`: standard shadcn new-york input — `React.ComponentProps<"input">`,
 `data-slot="input"`, `h-9 w-full rounded-md border border-input
@@ -357,7 +357,7 @@ References distilled (21st.dev: shadcn/vaul-style drawers, HeroUI drawer
 "with-form" placement demos, HeroUI input-group password/API-key suffix
 toggles, charcoal-ink dense dashboard shells). No external assets, fonts,
 images, or CDN references — tokens and lucide icons only. Both themes come
-free from the existing token set in `packages/ai/src/styles/globals.css`.
+free from the existing token set in `packages/ui/src/styles/globals.css`.
 
 - **Layout.** Right-side sheet: full-height panel, `w-full max-w-md`,
   `border-l border-border bg-background shadow-lg`, over a `bg-black/50`
@@ -428,7 +428,7 @@ element with `role="dialog"`; scope queries inside it with `within(...)`.
   other properties); every non-`undefined` result parses successfully with
   `providerCredentialsSchema` from `lib/schemas.ts`.
 
-**`@repo/ai` components (in isolation)**
+**`@repo/ui` components (in isolation)**
 
 - **AC5** — `Drawer` with `open={false}` renders no dialog
   (`queryByRole("dialog")` is null) and none of its title/children text;
@@ -505,8 +505,8 @@ components under test are client components, sync-renderable in jsdom.
 | --- | --- | --- |
 | `apps/web/lib/workbench-content.test.ts` (**extend existing**) | AC1 | Add a `describe` for the `settings` section; import `workbenchContent` from `@/lib/workbench-content`. |
 | `apps/web/lib/credentials.test.ts` (**new**) | AC2–AC4 | Import `CREDENTIAL_FIELDS`, `emptyCredentials`, `setCredential`, `configuredCount`, `toProviderCredentials` from `@/lib/credentials`; `PROVIDERS` from `@/lib/provider-config`; `providerCredentialsSchema` from `@/lib/schemas`. Pure unit tests, no DOM. |
-| `packages/ai/src/components/drawer.test.tsx` (**new**) | AC5–AC7 | Import `{ Drawer }` from `@repo/ai/components/drawer` (the package vitest alias maps `@repo/ai` → `src`; file must live under `src/` to match the package's include glob). Use `render`/`screen` from `@testing-library/react`, `userEvent` for clicks, `user.keyboard("{Escape}")` for the escape path (focus is already on the dialog per AC7). Accessible name/description via `toHaveAccessibleName` / `toHaveAccessibleDescription` from jest-dom (wired in `vitest.setup.ts`). |
-| `packages/ai/src/components/secret-input.test.tsx` (**new**) | AC8 | Import `{ SecretInput }` from `@repo/ai/components/secret-input` and `{ Label }` from `@repo/ai/components/label`; render `<Label htmlFor="k">Test key</Label><SecretInput id="k" … />` in a small controlled wrapper so typing works. |
+| `packages/ui/src/components/drawer.test.tsx` (**new**) | AC5–AC7 | Import `{ Drawer }` from `@repo/ui/components/drawer` (the package vitest alias maps `@repo/ui` → `src`; file must live under `src/` to match the package's include glob). Use `render`/`screen` from `@testing-library/react`, `userEvent` for clicks, `user.keyboard("{Escape}")` for the escape path (focus is already on the dialog per AC7). Accessible name/description via `toHaveAccessibleName` / `toHaveAccessibleDescription` from jest-dom (wired in `vitest.setup.ts`). |
+| `packages/ui/src/components/secret-input.test.tsx` (**new**) | AC8 | Import `{ SecretInput }` from `@repo/ui/components/secret-input` and `{ Label }` from `@repo/ui/components/label`; render `<Label htmlFor="k">Test key</Label><SecretInput id="k" … />` in a small controlled wrapper so typing works. |
 | `apps/web/app/workbench/page.test.tsx` (**extend existing**) | AC9–AC17 | Add a clearly-marked "Milestone D" block of `describe`s. Reuse the file's existing fixtures and fetch-stub helpers (`stubFetchResolving`, `failedFixture`) for AC14/AC15. Import `workbenchContent` and `CREDENTIAL_FIELDS` for names/placeholders. |
 
 Query notes for the tester:

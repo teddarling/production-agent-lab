@@ -1,8 +1,8 @@
 "use client";
 
 import type { TraceEvent } from "@repo/contracts";
-import { GraphNode } from "@repo/ai/components/graph-node";
-import { formatDurationMs } from "@repo/ai/lib/format";
+import { GraphNode } from "@repo/ui/components/graph-node";
+import { formatDurationMs } from "@repo/ui/lib/format";
 
 import { deriveNodeStates, workflowStages } from "@/lib/workflow-graph";
 import { workbenchContent } from "@/lib/workbench-content";

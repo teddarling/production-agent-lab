@@ -1,4 +1,4 @@
-import { Badge } from "@repo/ai/components/badge";
+import { Badge } from "@repo/ui/components/badge";
 
 export interface StackStripProps {
   readonly items: readonly string[];

@@ -12,7 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@repo/ai": "workspace:*",
+    "@repo/ui": "workspace:*",
     "@repo/contracts": "workspace:*",
     "@repo/demo-data": "workspace:*",
     "effect": "catalog:",

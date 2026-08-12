@@ -3,9 +3,9 @@
 import { useId, useState } from "react";
 
 import type { EvalSummary } from "@repo/contracts";
-import { Badge } from "@repo/ai/components/badge";
-import { Button } from "@repo/ai/components/button";
-import { ScoreBar } from "@repo/ai/components/score-bar";
+import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
+import { ScoreBar } from "@repo/ui/components/score-bar";
 
 import { toEvalView } from "@/lib/eval-view";
 import type { EvalDeltaView } from "@/lib/eval-view";

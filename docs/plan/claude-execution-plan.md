@@ -9,7 +9,7 @@ through one stable, typed contract.
 This lane owns and may modify:
 
 - `apps/web/`
-- `packages/ai/` (shared UI, shadcn/Tailwind-based)
+- `packages/ui/` (shared UI, shadcn/Tailwind-based)
 - `packages/demo-data/`
 - `docs/`, `README.md`
 
@@ -33,10 +33,10 @@ This lane must NOT create or modify the runtime lane's packages:
   React components in Effect; the React tree stays idiomatic React.
 - **Zod** for all runtime validation (request bodies, recorded-run data,
   form state at the boundary).
-- **Shared UI lives in `packages/ai`** (`@repo/ai`), shadcn/ui new-york style
+- **Shared UI lives in `packages/ui`** (`@repo/ui`), shadcn/ui new-york style
   on Tailwind CSS v4. App-specific composition lives in `apps/web`. Reusable
   presentational pieces (trace rows, status pills, graph nodes, score bars)
-  belong in `@repo/ai`. Import via `@repo/ai/components/<name>`.
+  belong in `@repo/ui`. Import via `@repo/ui/components/<name>`.
 - **Design quality**: this is portfolio software, technical not marketing-fluffy.
   Modern, dense, readable. Design direction may use the 21st.dev MCP tools
   (`mcp__claude_ai_21st__*`, loaded via ToolSearch) for inspiration/components,
@@ -46,7 +46,7 @@ This lane must NOT create or modify the runtime lane's packages:
   execution request.
 - **No persistence** of anything user-entered in v0.1.
 - Dark/light themes both work (tokens are defined in
-  `packages/ai/src/styles/globals.css`; `.dark` class variant).
+  `packages/ui/src/styles/globals.css`; `.dark` class variant).
 - Tests are Vitest (+ Testing Library for components). Test files match
   `**/*.{test,spec}.{ts,tsx}` and import `describe/it/expect` from `vitest`
   explicitly (no globals).

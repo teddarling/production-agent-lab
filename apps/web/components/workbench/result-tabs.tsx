@@ -1,13 +1,13 @@
 "use client";
 
 import type { AgentRunResult, EvalSummary, TraceEvent } from "@repo/contracts";
-import { EmptyState } from "@repo/ai/components/empty-state";
+import { EmptyState } from "@repo/ui/components/empty-state";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@repo/ai/components/tabs";
+} from "@repo/ui/components/tabs";
 
 import { EvalPanel } from "@/components/workbench/eval-panel";
 import { TraceViewer } from "@/components/workbench/trace-viewer";

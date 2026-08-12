@@ -47,7 +47,7 @@ client components, no data fetching) so it renders directly in jsdom.
 - Graph visualization (F), trace viewer (G), evals UI (H).
 - README / docs rewrite (I).
 - Any change to `packages/contracts` (FROZEN), `apps/web/lib/schemas.ts`,
-  `packages/ai`, or `packages/demo-data`.
+  `packages/ui`, or `packages/demo-data`.
 - `apps/web/app/layout.tsx` stays untouched (its stale metadata description is
   overridden by page-level metadata; layout cleanup lands with Milestone B's
   header work). Tests must NOT import `layout.tsx` — `next/font/local` does
@@ -55,7 +55,7 @@ client components, no data fetching) so it renders directly in jsdom.
 - Deleting the unused starter assets in `apps/web/public/` (deferred cleanup;
   not testable, so not part of this milestone).
 - Theme toggle UI. Dark/light both already work via the token layer in
-  `packages/ai/src/styles/globals.css` (`.dark` class variant); the page must
+  `packages/ui/src/styles/globals.css` (`.dark` class variant); the page must
   use only semantic tokens so both themes work with zero extra code.
 - No new dependencies, no catalog changes, no icon library in `apps/web`
   (capability cards use mono index labels instead of icons — see §4).
@@ -79,16 +79,16 @@ client components, no data fetching) so it renders directly in jsdom.
 | --- | --- |
 | `apps/web/app/page.tsx` | Replace starter content entirely. Composes header (inline), `<Hero>`, `<StackStrip>`, `<CapabilitiesGrid>`, footer (inline). Exports `metadata` (title + description). Synchronous default export `Home`. |
 
-### packages/ai vs apps/web
+### packages/ui vs apps/web
 
-**No new components in `packages/ai` for this milestone.** The landing page
+**No new components in `packages/ui` for this milestone.** The landing page
 is app-specific composition, which belongs in `apps/web`. The reusable
-presentational pieces that belong in `@repo/ai` (trace rows, status pills,
+presentational pieces that belong in `@repo/ui` (trace rows, status pills,
 graph nodes, score bars) arrive with later milestones. Milestone A reuses the
 existing primitives:
 
-- `Button` from `@repo/ai/components/button` (CTAs, via `asChild`),
-- `Badge` from `@repo/ai/components/badge` (eyebrow, stack items).
+- `Button` from `@repo/ui/components/button` (CTAs, via `asChild`),
+- `Badge` from `@repo/ui/components/badge` (eyebrow, stack items).
 
 The three `apps/web/components/landing/*` files are page composition, not
 reusable UI — they stay in the app.

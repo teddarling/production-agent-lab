@@ -77,7 +77,7 @@ fallback-list field. Therefore:
 
 | File | Role |
 | --- | --- |
-| `packages/ai/src/components/segmented-control.tsx` | Reusable presentational segmented control: a `role="radiogroup"` wrapping visually hidden native radio inputs. Generic over the option value string type. No app knowledge. |
+| `packages/ui/src/components/segmented-control.tsx` | Reusable presentational segmented control: a `role="radiogroup"` wrapping visually hidden native radio inputs. Generic over the option value string type. No app knowledge. |
 | `apps/web/lib/provider-config.ts` | Typed config module, single source: `PROVIDERS`, `MODELS`, `STRATEGY_OPTIONS`, `STRATEGY_PRESETS`, `CHAIN_SLOTS`, `CUSTOM_BASE_STRATEGY`, the `StrategySelection` union, and the pure functions `initialStrategySelection`, `defaultModelFor`, `selectStrategyOption`, `setSlotProvider`, `setSlotModel`, `resolveChain`, `toRunConfig`. Pure data + pure functions; no React, no IO, no Effect. |
 | `apps/web/components/workbench/routing-chain-fields.tsx` | App-side composition: the `Routing chain` fieldset with the three slot rows (provider + model `NativeSelect` pairs) and the mode-dependent hint line. Client component. |
 
@@ -91,9 +91,9 @@ fallback-list field. Therefore:
 
 ### Component placement rationale
 
-- `SegmentedControl` → **`packages/ai`**: generic, presentational, reusable
+- `SegmentedControl` → **`packages/ui`**: generic, presentational, reusable
   (strategy picker today; any small enum picker later). Imported as
-  `@repo/ai/components/segmented-control`.
+  `@repo/ui/components/segmented-control`.
 - `RoutingChainFields`, `ConfigPanel`, `Workbench` → **`apps/web`**: they
   compose app copy, app config, and app state — not reusable primitives.
 - `provider-config.ts` → **`apps/web/lib`**: it is workbench configuration
@@ -319,7 +319,7 @@ match. **No other copy in this module changes** — scenario id/name/brief,
 brief block, status labels, errors, tabs, metadata, wordmark, page title, and
 repo URL all stay byte-identical to their Milestone B values.
 
-### 3.3 `SegmentedControl` (`packages/ai/src/components/segmented-control.tsx`)
+### 3.3 `SegmentedControl` (`packages/ui/src/components/segmented-control.tsx`)
 
 Reusable presentational primitive. Required API:
 
@@ -356,7 +356,7 @@ Implementation requirements:
   No state duplication in DOM classes is required by tests — tests assert
   roles, names, checked state, and disabled state only.
 - Client component (`"use client"` — it takes handlers).
-- Uses only existing deps (`cn` from `@repo/ai/lib/utils`).
+- Uses only existing deps (`cn` from `@repo/ui/lib/utils`).
 
 ### 3.4 Configuration rail composition
 
@@ -499,7 +499,7 @@ muted secondary text), and the senommu Cursor-style *AI Model Select* (compact
 control cluster, small-caps section labels, hairline separation). Distilled
 into this codebase's shadcn new-york / Tailwind v4 token idiom — tokens only,
 no external assets, fonts, images, or CDNs; both themes must work via the
-existing tokens in `packages/ai/src/styles/globals.css`.
+existing tokens in `packages/ui/src/styles/globals.css`.
 
 - **Rail**: widen to `lg:w-80` (`w-full` stacked above `lg`), keep
   `border-b lg:border-b-0 lg:border-r border-border`, padding `p-4 lg:p-5`.
@@ -585,7 +585,7 @@ repoUrl) is unchanged.
 
 **AC6 — SegmentedControl semantics.** Rendered with a label, name, four
 options, a value, and a spy handler, `SegmentedControl` (from
-`@repo/ai/components/segmented-control`) exposes one `radiogroup` with that
+`@repo/ui/components/segmented-control`) exposes one `radiogroup` with that
 accessible name containing exactly the given radios, in order, each named by
 its option label; the radio matching `value` is checked and the others are
 not; clicking an unchecked radio calls `onValueChange` once with that
@@ -663,8 +663,8 @@ continuing to pass, minus the assertions superseded in §3.7.)
 All test files match `**/*.{test,spec}.{ts,tsx}` and import
 `describe/it/expect/vi` from `vitest` explicitly (no globals). App tests run
 in jsdom via `apps/web/vitest.config.mts` (alias `@` → `apps/web`);
-`packages/ai` tests run via its own `vitest.config.mts` (alias `@repo/ai` →
-`packages/ai/src`, include pattern `src/**`). Every component under test is a
+`packages/ui` tests run via its own `vitest.config.mts` (alias `@repo/ui` →
+`packages/ui/src`, include pattern `src/**`). Every component under test is a
 sync-renderable client component — no async server components on any tested
 surface. Follow the existing convention of prefixing test names with their AC
 number.
@@ -678,8 +678,8 @@ number.
   verbatim (this file replaces the deleted `strategies` pinning as the copy
   anchor for strategy labels); loop over `STRATEGY_PRESETS` × slots for the
   integrity checks rather than hand-writing nine assertions.
-- **`packages/ai/src/components/segmented-control.test.tsx`** — AC6. Import
-  `SegmentedControl` from `@repo/ai/components/segmented-control`,
+- **`packages/ui/src/components/segmented-control.test.tsx`** — AC6. Import
+  `SegmentedControl` from `@repo/ui/components/segmented-control`,
   `render/screen/within` from `@testing-library/react`, `userEvent` from
   `@testing-library/user-event`, and use a `vi.fn()` spy for `onValueChange`.
   Use neutral fixture options (e.g. quality/balanced/fast/custom) — this

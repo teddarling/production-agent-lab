@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Button } from "@repo/ai/components/button";
+import { Button } from "@repo/ui/components/button";
 
 import { workbenchContent } from "@/lib/workbench-content";
 

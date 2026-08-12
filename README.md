@@ -105,8 +105,7 @@ The workflow ends at an Approval Gate rather than at a result. The contract mode
 
 ```text
 apps/web                     Next.js workbench — landing page, /workbench, /api/agent/run
-apps/docs                    untouched Turborepo template placeholder
-packages/ai                  @repo/ai — shared shadcn/Tailwind presentational components
+packages/ui                  @repo/ui — shared shadcn/Tailwind presentational components
 packages/contracts           @repo/contracts — typed contract, frozen, owned by the runtime lane
 packages/demo-data           @repo/demo-data — the recorded run and its eval summary
 packages/eslint-config       shared ESLint configuration
@@ -152,7 +151,7 @@ Full key lifecycle, log hygiene, and an honest out-of-scope list: [docs/security
 - **A pure reducer for the run lifecycle.** `apps/web/lib/run-machine.ts` is a total reducer over a discriminated union, so run state is testable without a browser and cannot reach an undefined state.
 - **Copy lives in typed content modules.** `apps/web/lib/landing-content.ts` and `apps/web/lib/workbench-content.ts` are read by components, tests, and these documents, so the three cannot drift.
 - **A recorded demo, not a mocked backend.** Mocks hide the boundary; a recorded `AgentRunResult` exercises the real rendering path with real contract data.
-- **Shared presentational UI in `@repo/ai`.** Reusable pieces (trace rows, status pills, graph nodes, score bars) are package-level; app composition stays in `apps/web`.
+- **Shared presentational UI in `@repo/ui`.** Reusable pieces (trace rows, status pills, graph nodes, score bars) are package-level; app composition stays in `apps/web`.
 
 Decision records live in [docs/decisions/](docs/decisions/) — [0001-contracts-shim.md](docs/decisions/0001-contracts-shim.md) and [0002-shared-ui-package-is-ai.md](docs/decisions/0002-shared-ui-package-is-ai.md).
 
