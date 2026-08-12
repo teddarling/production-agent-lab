@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type {
   LanguageModelV2,
   LanguageModelV2CallOptions,
@@ -5,14 +7,17 @@ import type {
 } from "@ai-sdk/provider";
 import { MockLanguageModelV3 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  AgentRunResultSchema,
+  type AgentRunResult,
+  type FailedAgentRunResult,
+} from "@repo/contracts";
 
 import {
   SOLUTION_ARCHITECT_AGENT_IDS,
   SOLUTION_ARCHITECT_TOOL_IDS,
   SOLUTION_ARCHITECT_WORKFLOW_ID,
   createSolutionArchitectRuntime,
-  isMastraRuntimeError,
-  type MastraRuntimeError,
   type MastraRuntimeErrorCode,
   type SolutionArchitectAgentId,
 } from "@repo/mastra-runtime";
@@ -27,7 +32,7 @@ const instructions: Record<SolutionArchitectAgentId, string> = {
   "integration-architect":
     "You are the Integration Architect for an agency solution-architecture workflow. Use only the client brief and validated intake analysis. Map named system boundaries, required reads and writes, data flows, integration requirements, risks, and capabilities that still need verification. Do not assert that an API, webhook, field, or permission exists unless the input establishes it; record uncertainty instead. For a named CRM, use `search_crm_capabilities` once. Use `lookup_platform_capability` only for a specific capability not answered by that search. Use `inspect_integration_requirements` once after defining the proposed data flow. Treat demo, unknown, partial, or unavailable findings as requiring verification. These tools do not authorize or execute external actions. Return only the requested structured output.",
   "solution-architect":
-    "You are the Solution Architect for an agency solution-architecture workflow. Synthesize the validated intake, AI, automation, and integration reports into the exact requested solution-architecture schema. Resolve conflicts conservatively, preserve explicit human-control requirements, and distinguish facts from assumptions. Include only justified architecture layers, agents, automations, integrations, risks, human approval points, and implementation phases. Do not invent vendor capabilities or execute actions. Return only the requested structured output.",
+    "You are the Solution Architect for an agency solution-architecture workflow. Synthesize the validated intake, AI, automation, and integration reports into the exact requested architecture-decision schema. Resolve conflicts conservatively, preserve explicit human-control requirements, and distinguish facts from assumptions. Include only justified architecture layers, agents, automations, integrations, risks, human approval points, and implementation phases. Return one proposed action draft for every customer communication, external write, paid trigger, or other consequential effect. Use only these action types: `send_sms`, `send_email`, `change_crm_opportunity`, `modify_customer_record`, `trigger_paid_workflow`, and `other_external_side_effect`. Do not create action IDs. Research, analysis, capability lookup, and drafting are autonomous and must not be proposed actions. Put only consequential actions in `humanApprovalPoints`, keep every proposed action reflected there, and never claim that an action was authorized or executed. Do not invent vendor capabilities. Return only the requested structured output.",
 };
 
 const names: Record<SolutionArchitectAgentId, string> = {
@@ -129,9 +134,14 @@ const solutionArchitecture = {
   ],
   automations: ["Create a follow-up draft task"],
   integrations: ["GoHighLevel, pending capability verification"],
-  humanApprovalPoints: ["Approve customer communication"],
+  humanApprovalPoints: [],
   risks: ["Stale opportunity data"],
   implementationPlan: [{ phase: "Pilot", deliverables: ["Approval workflow"] }],
+};
+
+const architectureDecision = {
+  output: solutionArchitecture,
+  proposedActions: [],
 };
 
 const modelResult = (value: unknown) => ({
@@ -202,7 +212,7 @@ const successResults = [
   modelResult(aiReport),
   modelResult(automationReport),
   modelResult(integrationReport),
-  modelResult(solutionArchitecture),
+  modelResult(architectureDecision),
 ];
 
 const outputByAgentId = {
@@ -210,7 +220,7 @@ const outputByAgentId = {
   "ai-architect": aiReport,
   "automation-architect": automationReport,
   "integration-architect": integrationReport,
-  "solution-architect": solutionArchitecture,
+  "solution-architect": architectureDecision,
 } as const;
 
 const makeModel = (results: readonly ReturnType<typeof modelResult>[]) => {
@@ -266,22 +276,39 @@ const captureFetch = () =>
     .spyOn(globalThis, "fetch")
     .mockRejectedValue(new Error("Network access is forbidden in this test"));
 
-const expectRuntimeError = async (
-  operation: () => unknown,
+const expectedTraceId = (
+  runId: string,
+  type: string,
+  node: string | undefined,
+  occurrence: number,
+) =>
+  `trace_${createHash("sha256")
+    .update(JSON.stringify([runId, type, node ?? "", occurrence]), "utf8")
+    .digest("hex")}`;
+
+const failureMessages: Record<MastraRuntimeErrorCode, string> = {
+  INVALID_INPUT: "Solution architect input is invalid.",
+  AGENT_EXECUTION_FAILED: "An agent could not complete its step.",
+  INVALID_AGENT_OUTPUT: "An agent returned invalid structured output.",
+  WORKFLOW_EXECUTION_FAILED: "The solution architect workflow failed.",
+  UNEXPECTED_WORKFLOW_STATUS:
+    "The solution architect workflow did not complete.",
+};
+
+const expectFailedResult = async (
+  operation: () => Promise<AgentRunResult>,
   code: MastraRuntimeErrorCode,
-  agentId?: SolutionArchitectAgentId,
-): Promise<MastraRuntimeError> => {
-  const error = await Promise.resolve()
-    .then(operation)
-    .catch((caught: unknown) => caught);
+): Promise<FailedAgentRunResult> => {
+  const result = await operation();
 
-  expect(isMastraRuntimeError(error)).toBe(true);
-  if (!isMastraRuntimeError(error)) {
-    throw new Error("Expected a MastraRuntimeError");
+  expect(AgentRunResultSchema.safeParse(result).success).toBe(true);
+  expect(result.status).toBe("failed");
+  if (result.status !== "failed") {
+    throw new Error("Expected a failed agent run result");
   }
-  expect(error).toMatchObject({ code, ...(agentId ? { agentId } : {}) });
+  expect(result.error).toEqual({ code, message: failureMessages[code] });
 
-  return error;
+  return result;
 };
 
 const requireNativeSpecialistParallel = (
@@ -350,7 +377,7 @@ describe("Mastra registration", () => {
     const synthesisModel = new MockLanguageModelV3({
       doGenerate: async () => {
         callEvents.push("solution-architect");
-        return modelResult(solutionArchitecture);
+        return modelResult(architectureDecision);
       },
     });
     const allSpecialistsStarted = deferred();
@@ -440,11 +467,12 @@ describe("Mastra registration", () => {
 
     const result = await execution;
     expect(synthesisModel.doGenerateCalls).toHaveLength(1);
-    expect(result).toEqual({
-      runId: result.runId,
-      status: "success",
-      output: solutionArchitecture,
-    });
+    expect(result.status).toBe("completed");
+    if (result.status !== "completed") {
+      throw new Error("Expected a completed result");
+    }
+    expect(result.output).toEqual(solutionArchitecture);
+    expect(AgentRunResultSchema.safeParse(result).success).toBe(true);
     expect(callEvents[0]).toBe("intake-agent");
     expect(callEvents.at(-1)).toBe("solution-architect");
     expect(new Set(callEvents.slice(1, -1))).toEqual(new Set(specialistIds));
@@ -503,7 +531,7 @@ describe("deterministic workflow execution", () => {
       limitations: ["Verify availability"],
     }));
     const intakeModel = makeModel([modelResult(intake)]);
-    const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
+    const synthesisModel = makeModel([modelResult(architectureDecision)]);
     let aiCall = 0;
     const aiModel = new MockLanguageModelV3({
       doGenerate: async (options) => {
@@ -617,10 +645,15 @@ describe("deterministic workflow execution", () => {
 
     const result = await runtime.execute({ brief });
 
-    expect(result).toEqual({
-      runId: result.runId,
-      status: "success",
-      output: solutionArchitecture,
+    expect(result.status).toBe("completed");
+    if (result.status !== "completed") {
+      throw new Error("Expected a completed result");
+    }
+    expect(result.output).toEqual(solutionArchitecture);
+    expect(result.usage).toMatchObject({
+      inputTokens: 10,
+      outputTokens: 10,
+      totalTokens: 20,
     });
     expect(aiModel.doGenerateCalls).toHaveLength(2);
     expect(automationModel.doGenerateCalls).toHaveLength(2);
@@ -651,7 +684,7 @@ describe("deterministic workflow execution", () => {
   it("continues conservatively after a capability source is unavailable", async () => {
     const sentinel = "fake-unavailable-secret-never-expose";
     const intakeModel = makeModel([modelResult(intake)]);
-    const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
+    const synthesisModel = makeModel([modelResult(architectureDecision)]);
     const aiModel = makeModel([modelResult(aiReport)]);
     const automationModel = makeModel([modelResult(automationReport)]);
     let integrationCall = 0;
@@ -699,7 +732,7 @@ describe("deterministic workflow execution", () => {
 
     const result = await runtime.execute({ brief });
 
-    expect(result.status).toBe("success");
+    expect(result.status).toBe("completed");
     expect(integrationModel.doGenerateCalls).toHaveLength(2);
     expect(JSON.stringify(result)).not.toContain(sentinel);
     for (const spy of consoleSpies) expect(spy).not.toHaveBeenCalled();
@@ -720,7 +753,7 @@ describe("deterministic workflow execution", () => {
     const result = await runtime.execute({ brief });
 
     expect(result).toMatchObject({
-      status: "success",
+      status: "completed",
       output: solutionArchitecture,
     });
     expect(model.doGenerateCalls).toHaveLength(5);
@@ -735,11 +768,200 @@ describe("deterministic workflow execution", () => {
     const result = await runtime.execute({ brief });
 
     expect(model.doGenerateCalls).toHaveLength(5);
-    expect(result.status).toBe("success");
-    expect(result.runId.trim().length).toBeGreaterThan(0);
+    expect(result.status).toBe("completed");
+    if (result.status !== "completed") {
+      throw new Error("Expected a completed result");
+    }
+    expect(result.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu,
+    );
     expect(result.output).toEqual(solutionArchitecture);
-    expect(Object.keys(result).sort()).toEqual(["output", "runId", "status"]);
+    expect(result.usage).toEqual({
+      inputTokens: 5,
+      outputTokens: 5,
+      totalTokens: 10,
+      durationMs: expect.any(Number),
+    });
+    expect(result.usage.durationMs).toBeGreaterThanOrEqual(0);
+    expect(Object.keys(result).sort()).toEqual([
+      "id",
+      "output",
+      "status",
+      "trace",
+      "usage",
+    ]);
+    expect(AgentRunResultSchema.safeParse(result).success).toBe(true);
+    expect(result.trace).toHaveLength(13);
+    expect(result.trace[0]).toEqual({
+      id: result.trace[0]?.id,
+      timestamp: result.trace[0]?.timestamp,
+      type: "run.started",
+      label: "Run started.",
+    });
+    expect(result.trace[1]).toEqual({
+      id: result.trace[1]?.id,
+      timestamp: result.trace[1]?.timestamp,
+      type: "workflow.started",
+      node: SOLUTION_ARCHITECT_WORKFLOW_ID,
+      label: "Solution architect workflow started.",
+    });
+
+    const expectedAgentLabels: Record<SolutionArchitectAgentId, string> = {
+      "intake-agent": "Intake Analyzer",
+      "ai-architect": "AI Architect",
+      "automation-architect": "Automation Architect",
+      "integration-architect": "Integration Architect",
+      "solution-architect": "Solution Architect",
+    };
+    for (const agentId of SOLUTION_ARCHITECT_AGENT_IDS) {
+      const started = result.trace.find(
+        (event) => event.type === "agent.started" && event.node === agentId,
+      );
+      const completed = result.trace.find(
+        (event) => event.type === "agent.completed" && event.node === agentId,
+      );
+      expect(started).toMatchObject({
+        label: `${expectedAgentLabels[agentId]} started.`,
+      });
+      expect(started).not.toHaveProperty("data");
+      expect(started).not.toHaveProperty("durationMs");
+      expect(completed).toMatchObject({
+        label: `${expectedAgentLabels[agentId]} completed.`,
+        durationMs: expect.any(Number),
+      });
+      expect(completed?.durationMs).toBeGreaterThanOrEqual(0);
+      expect(completed).not.toHaveProperty("data");
+      if (started !== undefined && completed !== undefined) {
+        const elapsedFromTimestamps = Math.max(
+          0,
+          Date.parse(completed.timestamp) - Date.parse(started.timestamp),
+        );
+        expect(
+          Math.abs((completed.durationMs ?? 0) - elapsedFromTimestamps),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(result.trace.at(-1)).toEqual({
+      id: result.trace.at(-1)?.id,
+      timestamp: result.trace.at(-1)?.timestamp,
+      type: "run.completed",
+      label: "Run completed.",
+      data: { status: "completed", usageComplete: true },
+    });
+
+    const occurrences = new Map<string, number>();
+    for (const event of result.trace) {
+      expect(Number.isNaN(Date.parse(event.timestamp))).toBe(false);
+      const key = `${event.type}\u0000${event.node ?? ""}`;
+      const occurrence = occurrences.get(key) ?? 0;
+      expect(event.id).toBe(
+        expectedTraceId(result.id, event.type, event.node, occurrence),
+      );
+      occurrences.set(key, occurrence + 1);
+    }
+    expect(new Set(result.trace.map(({ id }) => id)).size).toBe(
+      result.trace.length,
+    );
+    const topologyRank = new Map(
+      SOLUTION_ARCHITECT_AGENT_IDS.map((agentId, rank) => [agentId, rank]),
+    );
+    const agentEvents = result.trace.slice(2, -1);
+    for (let index = 1; index < agentEvents.length; index += 1) {
+      const previous = agentEvents[index - 1]!;
+      const current = agentEvents[index]!;
+      const previousTime = Date.parse(previous.timestamp);
+      const currentTime = Date.parse(current.timestamp);
+      expect(currentTime).toBeGreaterThanOrEqual(previousTime);
+      if (currentTime === previousTime) {
+        const previousRank = topologyRank.get(
+          previous.node as SolutionArchitectAgentId,
+        )!;
+        const currentRank = topologyRank.get(
+          current.node as SolutionArchitectAgentId,
+        )!;
+        expect(currentRank).toBeGreaterThanOrEqual(previousRank);
+        if (currentRank === previousRank) {
+          expect(previous.type).toBe("agent.started");
+          expect(current.type).toBe("agent.completed");
+        }
+      }
+    }
+    expect(JSON.stringify(result.trace)).not.toContain(brief);
+    expect(JSON.stringify(result.trace)).not.toContain("INTAKE_REPORT");
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("returns approval_required with normalized actions and an approval trace", async () => {
+    const approvalDecision = {
+      output: {
+        ...solutionArchitecture,
+        humanApprovalPoints: ["  Approve\u00a0customer   SMS  "],
+      },
+      proposedActions: [
+        {
+          type: "send_sms" as const,
+          description: "Approve customer SMS",
+          integration: "GoHighLevel",
+        },
+      ],
+    };
+    const defaultModel = makePromptRoutingModel();
+    const synthesisModel = makeModel([modelResult(approvalDecision)]);
+    const runtime = createSolutionArchitectRuntime({
+      model: defaultModel,
+      modelOverrides: { "solution-architect": synthesisModel },
+    });
+
+    const result = await runtime.execute({ brief });
+
+    expect(result.status).toBe("approval_required");
+    if (result.status !== "approval_required") {
+      throw new Error("Expected an approval-required result");
+    }
+    expect(Object.keys(result).sort()).toEqual([
+      "id",
+      "output",
+      "proposedActions",
+      "status",
+      "trace",
+      "usage",
+    ]);
+    expect(result.proposedActions).toEqual([
+      {
+        id: `action_${createHash("sha256")
+          .update(
+            JSON.stringify({
+              type: "send_sms",
+              description: "approve customer sms",
+              integration: "gohighlevel",
+            }),
+            "utf8",
+          )
+          .digest("hex")}`,
+        type: "send_sms",
+        description: "Approve customer SMS",
+        integration: "GoHighLevel",
+      },
+    ]);
+    expect(result.proposedActions[0]?.id).toMatch(/^action_[0-9a-f]{64}$/u);
+    expect(result.output.humanApprovalPoints).toEqual(["Approve customer SMS"]);
+    expect(result.usage).toMatchObject({
+      inputTokens: 5,
+      outputTokens: 5,
+      totalTokens: 10,
+    });
+    expect(result.trace.at(-2)).toMatchObject({
+      type: "approval.required",
+      node: SOLUTION_ARCHITECT_WORKFLOW_ID,
+      label: "Approval required.",
+      data: { proposedActionCount: 1 },
+    });
+    expect(result.trace.at(-1)).toMatchObject({
+      type: "run.completed",
+      label: "Run completed.",
+      data: { status: "approval_required", usageComplete: true },
+    });
+    expect(AgentRunResultSchema.safeParse(result).success).toBe(true);
   });
 
   it("applies each agent's exact instructions to its model call", async () => {
@@ -808,7 +1030,7 @@ describe("deterministic workflow execution", () => {
   it("uses role model overrides while retaining the default for other roles", async () => {
     const defaultModel = makePromptRoutingModel();
     const aiModel = makeModel([modelResult(aiReport)]);
-    const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
+    const synthesisModel = makeModel([modelResult(architectureDecision)]);
     const runtime = createSolutionArchitectRuntime({
       model: defaultModel,
       modelOverrides: {
@@ -819,7 +1041,7 @@ describe("deterministic workflow execution", () => {
 
     const result = await runtime.execute({ brief });
 
-    expect(result.status).toBe("success");
+    expect(result.status).toBe("completed");
     expect(defaultModel.doGenerateCalls).toHaveLength(3);
     expect(aiModel.doGenerateCalls).toHaveLength(1);
     expect(synthesisModel.doGenerateCalls).toHaveLength(1);
@@ -830,6 +1052,89 @@ describe("deterministic workflow execution", () => {
       instructions["solution-architect"],
     );
   });
+
+  it("isolates usage and trace collection across concurrent runs", async () => {
+    const model = makePromptRoutingModel();
+    const runtime = createSolutionArchitectRuntime({ model });
+
+    const [first, second] = await Promise.all([
+      runtime.execute({ brief: `${brief} First run.` }),
+      runtime.execute({ brief: `${brief} Second run.` }),
+    ]);
+
+    for (const result of [first, second]) {
+      expect(result.status).toBe("completed");
+      expect(result.usage).toMatchObject({
+        inputTokens: 5,
+        outputTokens: 5,
+        totalTokens: 10,
+      });
+      expect(result.trace).toHaveLength(13);
+      expect(result.trace.at(-1)?.data).toEqual({
+        status: "completed",
+        usageComplete: true,
+      });
+    }
+    expect(first.id).not.toBe(second.id);
+    const secondTraceIds = new Set(second.trace.map(({ id }) => id));
+    expect(first.trace.filter(({ id }) => secondTraceIds.has(id))).toHaveLength(
+      0,
+    );
+    expect(model.doGenerateCalls).toHaveLength(10);
+  });
+
+  it("uses safe lower bounds, preserves present provider totals, and marks incomplete usage", async () => {
+    const usageByAgentId = {
+      "intake-agent": {
+        inputTokens: 1,
+        outputTokens: undefined,
+        totalTokens: undefined,
+      },
+      "ai-architect": {
+        inputTokens: undefined,
+        outputTokens: 1,
+        totalTokens: undefined,
+      },
+      "automation-architect": {
+        inputTokens: 1,
+        outputTokens: 1,
+        totalTokens: undefined,
+      },
+      "integration-architect": {
+        inputTokens: -1,
+        outputTokens: 0.5,
+        totalTokens: Number.NaN,
+      },
+      "solution-architect": {
+        inputTokens: 1,
+        outputTokens: 1,
+        totalTokens: 1,
+      },
+    } as const;
+    const model = new MockLanguageModelV2((options) => {
+      const agentId = agentIdForPrompt(JSON.stringify(options.prompt));
+
+      return {
+        ...modelV2Result(outputByAgentId[agentId]),
+        usage: usageByAgentId[agentId],
+      } as Awaited<ReturnType<LanguageModelV2["doGenerate"]>>;
+    });
+    const runtime = createSolutionArchitectRuntime({ model });
+
+    const result = await runtime.execute({ brief });
+
+    expect(result.status).toBe("completed");
+    expect(result.usage).toEqual({
+      inputTokens: 3,
+      outputTokens: 3,
+      totalTokens: 5,
+      durationMs: expect.any(Number),
+    });
+    expect(result.trace.at(-1)?.data).toEqual({
+      status: "completed",
+      usageComplete: false,
+    });
+  });
 });
 
 describe("safe failure behavior", () => {
@@ -837,7 +1142,7 @@ describe("safe failure behavior", () => {
     const intakeModel = makeModel([modelResult(intake)]);
     const aiModel = makeModel([modelResult(aiReport)]);
     const automationModel = makeModel([modelResult(automationReport)]);
-    const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
+    const synthesisModel = makeModel([modelResult(architectureDecision)]);
     let callId = 0;
     const integrationModel = new MockLanguageModelV3({
       doGenerate: async () =>
@@ -870,10 +1175,9 @@ describe("safe failure behavior", () => {
       },
     });
 
-    await expectRuntimeError(
+    await expectFailedResult(
       () => runtime.execute({ brief }),
       "INVALID_AGENT_OUTPUT",
-      "integration-architect",
     );
 
     expect(integrationModel.doGenerateCalls).toHaveLength(4);
@@ -881,13 +1185,30 @@ describe("safe failure behavior", () => {
     expect(synthesisModel.doGenerateCalls).toHaveLength(0);
   });
 
-  it("rejects invalid input before any model call", async () => {
+  it("resolves invalid input as a failed result before any model call", async () => {
     const model = makeModel(successResults);
     const runtime = createSolutionArchitectRuntime({ model });
 
-    await expectRuntimeError(
+    const result = await expectFailedResult(
       () => runtime.execute({ brief: "   " }),
       "INVALID_INPUT",
+    );
+    expect(result.usage).toMatchObject({
+      inputTokens: 0,
+      outputTokens: 0,
+      totalTokens: 0,
+    });
+    expect(result.trace.map(({ type }) => type)).toEqual([
+      "run.started",
+      "run.failed",
+    ]);
+    expect(result.trace[1]?.data).toEqual({
+      status: "failed",
+      errorCode: "INVALID_INPUT",
+      usageComplete: true,
+    });
+    expect(result.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu,
     );
     expect(model.doGenerateCalls).toHaveLength(0);
   });
@@ -896,10 +1217,9 @@ describe("safe failure behavior", () => {
     const model = makeModel([modelResult({ businessSummary: "incomplete" })]);
     const runtime = createSolutionArchitectRuntime({ model });
 
-    await expectRuntimeError(
+    await expectFailedResult(
       () => runtime.execute({ brief }),
       "INVALID_AGENT_OUTPUT",
-      "intake-agent",
     );
     expect(model.doGenerateCalls).toHaveLength(1);
   });
@@ -907,7 +1227,7 @@ describe("safe failure behavior", () => {
   it("lets all specialists start but never synthesizes when one provider fails", async () => {
     const sentinel = "fake-specialist-provider-secret-never-expose";
     const intakeModel = makeModel([modelResult(intake)]);
-    const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
+    const synthesisModel = makeModel([modelResult(architectureDecision)]);
     const allSpecialistsStarted = deferred();
     const releaseSpecialists = deferred();
     const started = new Set<SolutionArchitectAgentId>();
@@ -954,10 +1274,9 @@ describe("safe failure behavior", () => {
     const execution = runtime.execute({ brief });
     await allSpecialistsStarted.promise;
     releaseSpecialists.resolve();
-    const error = await expectRuntimeError(
+    const result = await expectFailedResult(
       () => execution,
       "AGENT_EXECUTION_FAILED",
-      "ai-architect",
     );
 
     expect(started).toEqual(new Set(specialistIds));
@@ -965,15 +1284,14 @@ describe("safe failure behavior", () => {
       expect(model.doGenerateCalls).toHaveLength(1);
     }
     expect(synthesisModel.doGenerateCalls).toHaveLength(0);
-    expect(JSON.stringify(error)).not.toContain(sentinel);
-    expect(JSON.stringify(error.toJSON())).not.toContain(sentinel);
+    expect(JSON.stringify(result)).not.toContain(sentinel);
     for (const spy of consoleSpies) expect(spy).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("lets all specialists start but never synthesizes after invalid specialist output", async () => {
     const intakeModel = makeModel([modelResult(intake)]);
-    const synthesisModel = makeModel([modelResult(solutionArchitecture)]);
+    const synthesisModel = makeModel([modelResult(architectureDecision)]);
     const allSpecialistsStarted = deferred();
     const releaseSpecialists = deferred();
     const started = new Set<SolutionArchitectAgentId>();
@@ -1014,11 +1332,7 @@ describe("safe failure behavior", () => {
     const execution = runtime.execute({ brief });
     await allSpecialistsStarted.promise;
     releaseSpecialists.resolve();
-    await expectRuntimeError(
-      () => execution,
-      "INVALID_AGENT_OUTPUT",
-      "ai-architect",
-    );
+    await expectFailedResult(() => execution, "INVALID_AGENT_OUTPUT");
 
     expect(started).toEqual(new Set(specialistIds));
     for (const model of Object.values(specialistModels)) {
@@ -1045,18 +1359,43 @@ describe("safe failure behavior", () => {
       vi.spyOn(console, "debug").mockImplementation(() => undefined),
     ];
 
-    const error = await expectRuntimeError(
+    const result = await expectFailedResult(
       () => runtime.execute({ brief }),
       "AGENT_EXECUTION_FAILED",
-      "intake-agent",
     );
 
     expect(model.doGenerateCalls).toHaveLength(1);
-    expect(error).not.toHaveProperty("cause");
-    expect(error.message).not.toContain(sentinel);
-    expect(String(error)).not.toContain(sentinel);
-    expect(JSON.stringify(error)).not.toContain(sentinel);
-    expect(JSON.stringify(error.toJSON())).not.toContain(sentinel);
+    expect(result.error).not.toHaveProperty("cause");
+    expect(result.error.message).not.toContain(sentinel);
+    expect(JSON.stringify(result)).not.toContain(sentinel);
+    expect(Object.keys(result).sort()).toEqual([
+      "error",
+      "id",
+      "status",
+      "trace",
+      "usage",
+    ]);
+    expect(result.usage).toEqual({
+      inputTokens: 0,
+      outputTokens: 0,
+      totalTokens: 0,
+      durationMs: expect.any(Number),
+    });
+    expect(result.trace.map(({ type }) => type)).toEqual([
+      "run.started",
+      "workflow.started",
+      "agent.started",
+      "run.failed",
+    ]);
+    expect(result.trace[2]).toMatchObject({
+      node: "intake-agent",
+      label: "Intake Analyzer started.",
+    });
+    expect(result.trace.at(-1)?.data).toEqual({
+      status: "failed",
+      errorCode: "AGENT_EXECUTION_FAILED",
+      usageComplete: false,
+    });
     for (const spy of consoleSpies) expect(spy).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
   });

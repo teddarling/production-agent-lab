@@ -1,16 +1,30 @@
 import { Mastra } from "@mastra/core/mastra";
 import type { LanguageModel } from "ai";
 
+import {
+  AgentRunResultSchema,
+  type AgentRunResult,
+  type FailedAgentRunResult,
+} from "@repo/contracts";
+
 import { createSolutionArchitectAgents } from "./agents.js";
+import { normalizeArchitectureDecision } from "./approval.js";
 import {
   SOLUTION_ARCHITECT_WORKFLOW_ID,
   type SolutionArchitectAgentId,
 } from "./constants.js";
-import { isMastraRuntimeError, MastraRuntimeError } from "./errors.js";
 import {
-  SolutionArchitectWorkflowExecutionSchema,
+  isMastraRuntimeError,
+  MastraRuntimeError,
+  type MastraRuntimeErrorCode,
+} from "./errors.js";
+import {
+  beginRunMetrics,
+  finishRunMetrics,
+  recordWorkflowStarted,
+} from "./run-metrics.js";
+import {
   SolutionArchitectWorkflowInputSchema,
-  type SolutionArchitectWorkflowExecution,
   type SolutionArchitectWorkflowInput,
 } from "./schemas.js";
 import type { SolutionArchitectToolDependencies } from "./tool-dependencies.js";
@@ -29,7 +43,7 @@ export interface SolutionArchitectRuntime {
   readonly mastra: Mastra;
   readonly execute: (
     input: SolutionArchitectWorkflowInput,
-  ) => Promise<SolutionArchitectWorkflowExecution>;
+  ) => Promise<AgentRunResult>;
 }
 
 const findStepRuntimeError = (
@@ -69,53 +83,114 @@ export const createSolutionArchitectRuntime = ({
   return {
     mastra,
     execute: async (input) => {
-      const parsedInput = SolutionArchitectWorkflowInputSchema.safeParse(input);
-      if (!parsedInput.success) {
-        throw new MastraRuntimeError("INVALID_INPUT");
-      }
-
       const runId = crypto.randomUUID();
+      beginRunMetrics(runId);
+
+      const failedResult = (
+        code: MastraRuntimeErrorCode,
+        message: string,
+        steps?: unknown,
+      ): FailedAgentRunResult => {
+        const { usage, trace } = finishRunMetrics(
+          runId,
+          { status: "failed", errorCode: code },
+          steps,
+        );
+
+        return AgentRunResultSchema.parse({
+          id: runId,
+          status: "failed",
+          error: { code, message },
+          usage,
+          trace,
+        }) as FailedAgentRunResult;
+      };
+      const fail = (
+        error: MastraRuntimeError,
+        steps?: unknown,
+      ): FailedAgentRunResult => failedResult(error.code, error.message, steps);
+
+      const parsedInput = SolutionArchitectWorkflowInputSchema.safeParse(input);
+      if (!parsedInput.success)
+        return fail(new MastraRuntimeError("INVALID_INPUT"));
+
+      recordWorkflowStarted(runId);
       let result;
       try {
         const run = await workflow.createRun({ runId });
         result = await run.start({ inputData: parsedInput.data });
       } catch (error) {
-        if (isMastraRuntimeError(error)) throw error;
-        throw new MastraRuntimeError("WORKFLOW_EXECUTION_FAILED", {
-          workflowId: SOLUTION_ARCHITECT_WORKFLOW_ID,
-          runId,
-        });
+        return fail(
+          isMastraRuntimeError(error)
+            ? error
+            : new MastraRuntimeError("WORKFLOW_EXECUTION_FAILED", {
+                workflowId: SOLUTION_ARCHITECT_WORKFLOW_ID,
+                runId,
+              }),
+        );
       }
 
       if (result.status === "failed") {
-        const stepError = findStepRuntimeError(result.steps);
-        if (stepError !== undefined) throw stepError;
-        throw new MastraRuntimeError("WORKFLOW_EXECUTION_FAILED", {
-          workflowId: SOLUTION_ARCHITECT_WORKFLOW_ID,
-          runId,
-        });
+        return fail(
+          findStepRuntimeError(result.steps) ??
+            new MastraRuntimeError("WORKFLOW_EXECUTION_FAILED", {
+              workflowId: SOLUTION_ARCHITECT_WORKFLOW_ID,
+              runId,
+            }),
+          result.steps,
+        );
       }
 
       if (result.status !== "success") {
-        throw new MastraRuntimeError("UNEXPECTED_WORKFLOW_STATUS", {
-          workflowId: SOLUTION_ARCHITECT_WORKFLOW_ID,
-          runId,
-        });
+        return fail(
+          new MastraRuntimeError("UNEXPECTED_WORKFLOW_STATUS", {
+            workflowId: SOLUTION_ARCHITECT_WORKFLOW_ID,
+            runId,
+          }),
+          result.steps,
+        );
       }
 
-      const execution = SolutionArchitectWorkflowExecutionSchema.safeParse({
-        runId,
-        status: "success",
-        output: result.result,
-      });
-      if (!execution.success) {
-        throw new MastraRuntimeError("WORKFLOW_EXECUTION_FAILED", {
-          workflowId: SOLUTION_ARCHITECT_WORKFLOW_ID,
-          runId,
-        });
+      let decision;
+      try {
+        decision = normalizeArchitectureDecision(result.result);
+      } catch {
+        return fail(
+          new MastraRuntimeError("WORKFLOW_EXECUTION_FAILED", {
+            workflowId: SOLUTION_ARCHITECT_WORKFLOW_ID,
+            runId,
+          }),
+          result.steps,
+        );
       }
 
-      return execution.data;
+      const terminal =
+        decision.proposedActions.length === 0
+          ? ({ status: "completed" } as const)
+          : ({
+              status: "approval_required",
+              proposedActionCount: decision.proposedActions.length,
+            } as const);
+      const { usage, trace } = finishRunMetrics(runId, terminal, result.steps);
+
+      return AgentRunResultSchema.parse(
+        terminal.status === "completed"
+          ? {
+              id: runId,
+              status: "completed",
+              output: decision.output,
+              usage,
+              trace,
+            }
+          : {
+              id: runId,
+              status: "approval_required",
+              output: decision.output,
+              proposedActions: decision.proposedActions,
+              usage,
+              trace,
+            },
+      );
     },
   };
 };

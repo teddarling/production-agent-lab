@@ -1,7 +1,13 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { Mastra } from "@mastra/core/mastra";
 import type { LanguageModel } from "ai";
-import { AgentRoleSchema, AgentRunRequestSchema } from "@repo/contracts";
+import {
+  AgentRoleSchema,
+  AgentRunRequestSchema,
+  AgentRunResultSchema,
+  type AgentRunResult,
+} from "@repo/contracts";
+import * as runtimeApi from "@repo/mastra-runtime";
 
 import {
   AiArchitectureReportSchema,
@@ -12,7 +18,6 @@ import {
   SOLUTION_ARCHITECT_AGENT_IDS,
   SOLUTION_ARCHITECT_TOOL_IDS,
   SOLUTION_ARCHITECT_WORKFLOW_ID,
-  SolutionArchitectWorkflowExecutionSchema,
   SolutionArchitectWorkflowInputSchema,
   createSolutionArchitectRuntime,
   isMastraRuntimeError,
@@ -30,9 +35,16 @@ import {
   type SolutionArchitectRuntime,
   type SolutionArchitectToolDependencies,
   type SolutionArchitectToolId,
-  type SolutionArchitectWorkflowExecution,
   type SolutionArchitectWorkflowInput,
 } from "@repo/mastra-runtime";
+
+type RemovedWorkflowExecution =
+  // @ts-expect-error Removed internal workflow envelope is not a root export.
+  import("@repo/mastra-runtime").SolutionArchitectWorkflowExecution;
+
+type ContractResultIsNotReexported =
+  // @ts-expect-error Frozen contract result type is imported from @repo/contracts.
+  import("@repo/mastra-runtime").AgentRunResult;
 
 type ExpectedRuntimeOptions = {
   readonly model: LanguageModel;
@@ -65,7 +77,7 @@ type ExpectedRuntime = {
   readonly mastra: Mastra;
   readonly execute: (
     input: SolutionArchitectWorkflowInput,
-  ) => Promise<SolutionArchitectWorkflowExecution>;
+  ) => Promise<AgentRunResult>;
 };
 
 describe("public runtime contract", () => {
@@ -104,13 +116,27 @@ describe("public runtime contract", () => {
   });
 
   it("exports representative schemas, types, and the runtime factory", () => {
+    expectTypeOf<RemovedWorkflowExecution>().toBeAny();
+    expectTypeOf<ContractResultIsNotReexported>().toBeAny();
     expect(SolutionArchitectWorkflowInputSchema).toBeDefined();
     expect(IntakeAnalysisSchema).toBeDefined();
     expect(AiArchitectureReportSchema).toBeDefined();
     expect(AutomationArchitectureReportSchema).toBeDefined();
     expect(IntegrationArchitectureReportSchema).toBeDefined();
-    expect(SolutionArchitectWorkflowExecutionSchema).toBeDefined();
     expect(createSolutionArchitectRuntime).toBeTypeOf("function");
+    expect(runtimeApi).not.toHaveProperty(
+      "SolutionArchitectWorkflowExecutionSchema",
+    );
+    expect(runtimeApi).not.toHaveProperty("AgentRunResultSchema");
+    expect(runtimeApi).not.toHaveProperty("ArchitectureDecisionSchema");
+    expect(runtimeApi).not.toHaveProperty("ProposedActionDraftSchema");
+    expect(runtimeApi).not.toHaveProperty("normalizeArchitectureDecision");
+    expectTypeOf<
+      Extract<
+        keyof typeof runtimeApi,
+        "SolutionArchitectWorkflowExecutionSchema" | "AgentRunResultSchema"
+      >
+    >().toEqualTypeOf<never>();
 
     expectTypeOf(
       SolutionArchitectWorkflowInputSchema.parse,
@@ -127,9 +153,6 @@ describe("public runtime contract", () => {
     expectTypeOf(
       IntegrationArchitectureReportSchema.parse,
     ).returns.toEqualTypeOf<IntegrationArchitectureReport>();
-    expectTypeOf(
-      SolutionArchitectWorkflowExecutionSchema.parse,
-    ).returns.toEqualTypeOf<SolutionArchitectWorkflowExecution>();
     expectTypeOf(createSolutionArchitectRuntime)
       .parameter(0)
       .toEqualTypeOf<CreateSolutionArchitectRuntimeOptions>();
@@ -407,7 +430,7 @@ describe("public schemas", () => {
     ).toBe(false);
   });
 
-  it("accepts only the exact successful execution envelope", () => {
+  it("uses the frozen contract schema for public execution results", () => {
     const output = {
       executiveSummary: "Controlled lead follow-up architecture.",
       businessRequirements: [],
@@ -421,27 +444,19 @@ describe("public schemas", () => {
     };
 
     expect(
-      SolutionArchitectWorkflowExecutionSchema.parse({
-        runId: " run-1 ",
-        status: "success",
+      AgentRunResultSchema.parse({
+        id: " run-1 ",
+        status: "completed",
         output,
-      }),
-    ).toEqual({ runId: "run-1", status: "success", output });
-    expect(
-      SolutionArchitectWorkflowExecutionSchema.safeParse({
-        runId: "run-1",
-        status: "failed",
-        output,
-      }).success,
-    ).toBe(false);
-    expect(
-      SolutionArchitectWorkflowExecutionSchema.safeParse({
-        runId: "run-1",
-        status: "success",
-        output,
+        usage: {
+          inputTokens: 5,
+          outputTokens: 5,
+          totalTokens: 10,
+          durationMs: 1,
+        },
         trace: [],
-      }).success,
-    ).toBe(false);
+      }),
+    ).toMatchObject({ id: "run-1", status: "completed", output });
   });
 });
 

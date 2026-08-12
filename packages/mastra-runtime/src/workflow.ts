@@ -1,14 +1,17 @@
 import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
 
-import { SolutionArchitectureSchema } from "@repo/contracts";
-
 import type { SolutionArchitectAgents } from "./agents.js";
+import { ArchitectureDecisionSchema } from "./approval.js";
 import {
   SOLUTION_ARCHITECT_WORKFLOW_ID,
   type SolutionArchitectAgentId,
 } from "./constants.js";
 import { MastraRuntimeError } from "./errors.js";
+import {
+  recordGenerationStarted,
+  recordGenerationUsage,
+} from "./run-metrics.js";
 import {
   AiArchitectureReportSchema,
   AutomationArchitectureReportSchema,
@@ -46,13 +49,15 @@ const promptWithReports = (
 const generateStructured = async <Output extends object>(
   agents: SolutionArchitectAgents,
   agentId: SolutionArchitectAgentId,
+  runId: string,
   prompt: string,
   schema: z.ZodType<Output>,
 ): Promise<Output> => {
   let generated: unknown;
 
+  recordGenerationStarted(runId);
   try {
-    generated = await agents[agentId].generate(prompt, {
+    const result = await agents[agentId].generate(prompt, {
       structuredOutput: {
         schema,
         errorStrategy: "strict",
@@ -61,6 +66,8 @@ const generateStructured = async <Output extends object>(
       toolChoice: "auto",
       maxSteps: 4,
     });
+    recordGenerationUsage(runId, result.totalUsage);
+    generated = result;
   } catch (error) {
     if (
       error instanceof z.ZodError ||
@@ -92,11 +99,12 @@ export const createSolutionArchitectWorkflow = (
     id: "analyze-intake",
     inputSchema: SolutionArchitectWorkflowInputSchema,
     outputSchema: IntakeEnvelopeSchema,
-    execute: async ({ inputData }) => ({
+    execute: async ({ inputData, runId }) => ({
       brief: inputData.brief,
       intake: await generateStructured(
         agents,
         "intake-agent",
+        runId,
         promptWithReports(inputData.brief),
         IntakeAnalysisSchema,
       ),
@@ -107,10 +115,11 @@ export const createSolutionArchitectWorkflow = (
     id: "design-ai-architecture",
     inputSchema: IntakeEnvelopeSchema,
     outputSchema: AiArchitectureReportSchema,
-    execute: async ({ inputData }) =>
+    execute: async ({ inputData, runId }) =>
       generateStructured(
         agents,
         "ai-architect",
+        runId,
         promptWithReports(inputData.brief, {
           "Validated intake analysis": inputData.intake,
         }),
@@ -122,10 +131,11 @@ export const createSolutionArchitectWorkflow = (
     id: "design-automation-architecture",
     inputSchema: IntakeEnvelopeSchema,
     outputSchema: AutomationArchitectureReportSchema,
-    execute: async ({ inputData }) =>
+    execute: async ({ inputData, runId }) =>
       generateStructured(
         agents,
         "automation-architect",
+        runId,
         promptWithReports(inputData.brief, {
           "Validated intake analysis": inputData.intake,
         }),
@@ -137,10 +147,11 @@ export const createSolutionArchitectWorkflow = (
     id: "design-integration-architecture",
     inputSchema: IntakeEnvelopeSchema,
     outputSchema: IntegrationArchitectureReportSchema,
-    execute: async ({ inputData }) =>
+    execute: async ({ inputData, runId }) =>
       generateStructured(
         agents,
         "integration-architect",
+        runId,
         promptWithReports(inputData.brief, {
           "Validated intake analysis": inputData.intake,
         }),
@@ -151,13 +162,14 @@ export const createSolutionArchitectWorkflow = (
   const synthesisStep = createStep({
     id: "synthesize-solution-architecture",
     inputSchema: SpecialistReportsSchema,
-    outputSchema: SolutionArchitectureSchema,
-    execute: async ({ inputData, getStepResult }) => {
+    outputSchema: ArchitectureDecisionSchema,
+    execute: async ({ inputData, getStepResult, runId }) => {
       const { brief, intake } = getStepResult(intakeStep);
 
       return generateStructured(
         agents,
         "solution-architect",
+        runId,
         promptWithReports(brief, {
           "Validated intake analysis": intake,
           "AI architecture report": inputData["design-ai-architecture"],
@@ -166,7 +178,7 @@ export const createSolutionArchitectWorkflow = (
           "Integration architecture report":
             inputData["design-integration-architecture"],
         }),
-        SolutionArchitectureSchema,
+        ArchitectureDecisionSchema,
       );
     },
   });
@@ -174,7 +186,7 @@ export const createSolutionArchitectWorkflow = (
   return createWorkflow({
     id: SOLUTION_ARCHITECT_WORKFLOW_ID,
     inputSchema: SolutionArchitectWorkflowInputSchema,
-    outputSchema: SolutionArchitectureSchema,
+    outputSchema: ArchitectureDecisionSchema,
   })
     .then(intakeStep)
     .parallel([aiStep, automationStep, integrationStep])

@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-import {
-  AgentRoleSchema,
-  AgentRunRequestSchema,
-  SolutionArchitectureSchema,
-} from "@repo/contracts";
+import { AgentRoleSchema, AgentRunRequestSchema } from "@repo/contracts";
 
 const NonEmptyTextSchema = z.string().trim().min(1);
 const TextListSchema = z.array(NonEmptyTextSchema);
@@ -101,16 +97,4 @@ export const IntegrationArchitectureReportSchema = z
 
 export type IntegrationArchitectureReport = z.infer<
   typeof IntegrationArchitectureReportSchema
->;
-
-export const SolutionArchitectWorkflowExecutionSchema = z
-  .object({
-    runId: NonEmptyTextSchema,
-    status: z.literal("success"),
-    output: SolutionArchitectureSchema,
-  })
-  .strict();
-
-export type SolutionArchitectWorkflowExecution = z.infer<
-  typeof SolutionArchitectWorkflowExecutionSchema
 >;
