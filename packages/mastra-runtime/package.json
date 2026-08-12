@@ -16,7 +16,7 @@
     "@mastra/core": "1.58.0",
     "@repo/contracts": "workspace:*",
     "@repo/model-registry": "workspace:*",
-    "ai": "^6.0.253",
+    "ai": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

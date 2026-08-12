@@ -47,7 +47,11 @@ The default suite is suitable for CI because the runner and scorers add no
 network access. A caller may execute the dataset against a model-backed
 runtime when credentials are deliberately supplied, but credentials and model
 outputs are not committed here. Model-dependent or LLM-as-judge evaluation is
-an optional separate lane and must not replace the deterministic CI gate.
+an optional separate lane and must not replace the deterministic CI gate. The
+judge makes one bounded, tool-free AI SDK structured-output request per valid
+successful case. Its qualitative architecture and safety scores contribute 20%
+of the hybrid result; deterministic scores retain 80% and all deterministic
+safety gates remain binding.
 
 Run the synthetic offline oracle with:
 
@@ -64,6 +68,20 @@ Check a separately produced evaluation summary against a reviewed policy with
 `pnpm --filter @repo/evals eval:check -- --summary <file> --policy <file>`.
 Optional `--baseline` and `--output-dir` arguments enable regression comparison
 and report artifacts without modifying the supplied inputs.
+
+Run the opt-in model-backed lane with environment-provided API credentials:
+
+```sh
+pnpm eval:model -- --runtime-provider openai --judge-provider openai
+```
+
+The runtime strategy defaults to `balanced` and the judge strategy to
+`quality`. Both provider and strategy can be selected independently with
+`--runtime-provider`, `--runtime-strategy`, `--judge-provider`, and
+`--judge-strategy`. The command accepts no credential flags. With
+`--output-dir`, it writes each of `model-eval-summary.json` and
+`model-eval-report.md` atomically; these model-dependent scores are
+non-deterministic and are not committed numeric baselines.
 
 ## Dataset changes
 

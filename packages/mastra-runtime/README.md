@@ -38,6 +38,9 @@ and tool use is bounded to four model steps per agent invocation. Consequential
 action drafts are normalized into an `approval_required` result; the runtime
 never executes, suspends, or resumes those actions. Each result includes
 isolated per-run token usage and a minimal trace without prompts or report
-content. The outer runner aggregates token usage across attempted candidates,
-records wall-clock duration, and emits safe model request, response, error, and
-fallback events. The runtime does not estimate cost or implement evals.
+content. Tool calls add paired start/completion events containing only the
+fixed tool ID and elapsed duration—never arguments, results, credentials, or
+provider errors. The outer runner aggregates token usage across attempted
+candidates, records wall-clock duration, and emits safe model request,
+response, error, and fallback events. The runtime does not estimate cost or
+implement evals.

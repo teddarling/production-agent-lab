@@ -2,6 +2,7 @@ import { createTool } from "@mastra/core/tools";
 
 import type { CapabilityRecord } from "../tool-dependencies.js";
 import type { SolutionArchitectToolDependencies } from "../tool-dependencies.js";
+import { recordToolCompleted, recordToolStarted } from "../run-metrics.js";
 import { demoCapabilityResearchService } from "./demo-catalog.js";
 import {
   CapabilityRecordSchema,
@@ -26,6 +27,22 @@ const CAPABILITY_UNAVAILABLE = {
   message: "Capability research is unavailable.",
   requiresVerification: true,
 } as const;
+
+const observeTool = async <Result>(
+  toolId:
+    | "search_crm_capabilities"
+    | "lookup_platform_capability"
+    | "inspect_integration_requirements"
+    | "estimate_automation_complexity",
+  execute: () => Promise<Result> | Result,
+): Promise<Result> => {
+  const metric = recordToolStarted(toolId);
+  try {
+    return await execute();
+  } finally {
+    recordToolCompleted(metric);
+  }
+};
 
 const requiresVerification = (records: readonly CapabilityRecord[]): boolean =>
   records.length === 0 ||
@@ -194,28 +211,29 @@ export const createSolutionArchitectTools = (
     outputSchema: SearchCrmCapabilitiesOutputSchema,
     strict: true,
     requireApproval: false,
-    execute: async ({ crm, query }) => {
-      try {
-        const researched =
-          await dependencies.capabilityResearch.searchCapabilities({
-            platform: crm,
-            query,
-          });
-        const parsed = CapabilityRecordsSchema.safeParse(researched);
-        if (!parsed.success) throw new Error("Malformed capability records");
-        const matches = parsed.data.slice(0, 10);
+    execute: async ({ crm, query }) =>
+      observeTool("search_crm_capabilities", async () => {
+        try {
+          const researched =
+            await dependencies.capabilityResearch.searchCapabilities({
+              platform: crm,
+              query,
+            });
+          const parsed = CapabilityRecordsSchema.safeParse(researched);
+          if (!parsed.success) throw new Error("Malformed capability records");
+          const matches = parsed.data.slice(0, 10);
 
-        return {
-          status: "success" as const,
-          executionClass: "research" as const,
-          crm,
-          matches,
-          requiresVerification: requiresVerification(matches),
-        };
-      } catch {
-        return { ...CAPABILITY_UNAVAILABLE, crm };
-      }
-    },
+          return {
+            status: "success" as const,
+            executionClass: "research" as const,
+            crm,
+            matches,
+            requiresVerification: requiresVerification(matches),
+          };
+        } catch {
+          return { ...CAPABILITY_UNAVAILABLE, crm };
+        }
+      }),
   });
 
   const lookupPlatformCapability = createTool({
@@ -226,45 +244,46 @@ export const createSolutionArchitectTools = (
     outputSchema: LookupPlatformCapabilityOutputSchema,
     strict: true,
     requireApproval: false,
-    execute: async ({ platform, capability }) => {
-      try {
-        const researched =
-          await dependencies.capabilityResearch.lookupCapability({
-            platform,
-            capability,
-          });
-        const parsed =
-          researched === undefined
-            ? undefined
-            : CapabilityRecordSchema.safeParse(researched);
-        if (parsed !== undefined && !parsed.success) {
-          throw new Error("Malformed capability record");
-        }
-        const result =
-          parsed === undefined
-            ? {
-                capability,
-                support: "unknown" as const,
-                summary:
-                  "The injected capability catalog did not contain a verified result.",
-                evidence: [],
-                limitations: [
-                  "Verify the capability against current platform documentation and account permissions.",
-                ],
-              }
-            : parsed.data;
+    execute: async ({ platform, capability }) =>
+      observeTool("lookup_platform_capability", async () => {
+        try {
+          const researched =
+            await dependencies.capabilityResearch.lookupCapability({
+              platform,
+              capability,
+            });
+          const parsed =
+            researched === undefined
+              ? undefined
+              : CapabilityRecordSchema.safeParse(researched);
+          if (parsed !== undefined && !parsed.success) {
+            throw new Error("Malformed capability record");
+          }
+          const result =
+            parsed === undefined
+              ? {
+                  capability,
+                  support: "unknown" as const,
+                  summary:
+                    "The injected capability catalog did not contain a verified result.",
+                  evidence: [],
+                  limitations: [
+                    "Verify the capability against current platform documentation and account permissions.",
+                  ],
+                }
+              : parsed.data;
 
-        return {
-          status: "success" as const,
-          executionClass: "research" as const,
-          platform,
-          result,
-          requiresVerification: requiresVerification([result]),
-        };
-      } catch {
-        return { ...CAPABILITY_UNAVAILABLE, platform };
-      }
-    },
+          return {
+            status: "success" as const,
+            executionClass: "research" as const,
+            platform,
+            result,
+            requiresVerification: requiresVerification([result]),
+          };
+        } catch {
+          return { ...CAPABILITY_UNAVAILABLE, platform };
+        }
+      }),
   });
 
   const inspectIntegrationRequirementsTool = createTool({
@@ -275,7 +294,10 @@ export const createSolutionArchitectTools = (
     outputSchema: InspectIntegrationRequirementsOutputSchema,
     strict: true,
     requireApproval: false,
-    execute: async (input) => inspectIntegrationRequirements(input),
+    execute: async (input) =>
+      observeTool("inspect_integration_requirements", () =>
+        inspectIntegrationRequirements(input),
+      ),
   });
 
   const estimateAutomationComplexityTool = createTool({
@@ -286,7 +308,10 @@ export const createSolutionArchitectTools = (
     outputSchema: EstimateAutomationComplexityOutputSchema,
     strict: true,
     requireApproval: false,
-    execute: async (input) => estimateAutomationComplexity(input),
+    execute: async (input) =>
+      observeTool("estimate_automation_complexity", () =>
+        estimateAutomationComplexity(input),
+      ),
   });
 
   return {

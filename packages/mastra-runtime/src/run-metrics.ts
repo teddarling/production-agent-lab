@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import type {
   JsonValue,
@@ -11,6 +12,7 @@ import {
   SOLUTION_ARCHITECT_AGENT_IDS,
   SOLUTION_ARCHITECT_WORKFLOW_ID,
   type SolutionArchitectAgentId,
+  type SolutionArchitectToolId,
 } from "./constants.js";
 import type { MastraRuntimeErrorCode } from "./errors.js";
 
@@ -41,6 +43,7 @@ interface RunMetrics {
   outputTokens: number;
   totalTokens: number;
   usageComplete: boolean;
+  toolEvents: TimedTraceEvent[];
 }
 
 interface TimedTraceEvent {
@@ -67,6 +70,7 @@ export type RunTerminal =
   | { readonly status: "failed"; readonly errorCode: MastraRuntimeErrorCode };
 
 const activeRuns = new Map<string, RunMetrics>();
+const activeRunContext = new AsyncLocalStorage<string>();
 
 const isTokenCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
@@ -86,7 +90,7 @@ const traceId = (
     .update(JSON.stringify([runId, type, node ?? "", occurrence]), "utf8")
     .digest("hex")}`;
 
-const compareAgentEvents = (
+const compareTimedEvents = (
   left: TimedTraceEvent,
   right: TimedTraceEvent,
 ): number => {
@@ -99,10 +103,31 @@ const compareAgentEvents = (
   const rightRank = SOLUTION_ARCHITECT_AGENT_IDS.indexOf(
     right.node as SolutionArchitectAgentId,
   );
-  const rankDifference = leftRank - rightRank;
-  if (rankDifference !== 0) return rankDifference;
+  const leftIsAgent = leftRank >= 0;
+  const rightIsAgent = rightRank >= 0;
+  if (leftIsAgent && rightIsAgent) {
+    const rankDifference = leftRank - rightRank;
+    if (rankDifference !== 0) return rankDifference;
+    return left.type === right.type
+      ? 0
+      : left.type === "agent.started"
+        ? -1
+        : 1;
+  }
 
-  return left.type === right.type ? 0 : left.type === "agent.started" ? -1 : 1;
+  if (!leftIsAgent && !rightIsAgent) {
+    if (left.node !== right.node || left.type === right.type) return 0;
+    return left.type === "tool.started" ? -1 : 1;
+  }
+
+  if (left.type === "agent.started" || right.type === "agent.completed") {
+    return -1;
+  }
+  if (right.type === "agent.started" || left.type === "agent.completed") {
+    return 1;
+  }
+
+  return 0;
 };
 
 const agentEventsFromSteps = (steps: unknown): TimedTraceEvent[] => {
@@ -131,7 +156,7 @@ const agentEventsFromSteps = (steps: unknown): TimedTraceEvent[] => {
     }
   }
 
-  return events.sort(compareAgentEvents);
+  return events.sort(compareTimedEvents);
 };
 
 const withTraceIds = (
@@ -164,6 +189,58 @@ export const beginRunMetrics = (runId: string): void => {
     outputTokens: 0,
     totalTokens: 0,
     usageComplete: true,
+    toolEvents: [],
+  });
+};
+
+export const withRunMetricsContext = async <Result>(
+  runId: string,
+  operation: () => Promise<Result>,
+): Promise<Result> => activeRunContext.run(runId, operation);
+
+export interface ToolMetricHandle {
+  readonly runId: string;
+  readonly toolId: SolutionArchitectToolId;
+  readonly startedAt: number;
+  readonly startedPerformance: number;
+}
+
+export const recordToolStarted = (
+  toolId: SolutionArchitectToolId,
+): ToolMetricHandle | undefined => {
+  const runId = activeRunContext.getStore();
+  if (runId === undefined) return undefined;
+  const metrics = activeRuns.get(runId);
+  if (metrics === undefined) return undefined;
+
+  const startedAt = Date.now();
+  metrics.toolEvents.push({
+    timestampMs: startedAt,
+    type: "tool.started",
+    node: toolId,
+    label: `Tool ${toolId} started.`,
+  });
+  return {
+    runId,
+    toolId,
+    startedAt,
+    startedPerformance: performance.now(),
+  };
+};
+
+export const recordToolCompleted = (
+  handle: ToolMetricHandle | undefined,
+): void => {
+  if (handle === undefined) return;
+  const metrics = activeRuns.get(handle.runId);
+  if (metrics === undefined) return;
+
+  metrics.toolEvents.push({
+    timestampMs: Math.max(handle.startedAt, Date.now()),
+    type: "tool.completed",
+    node: handle.toolId,
+    label: `Tool ${handle.toolId} completed.`,
+    durationMs: Math.max(0, performance.now() - handle.startedPerformance),
   });
 };
 
@@ -229,6 +306,7 @@ export const finishRunMetrics = (
       outputTokens: 0,
       totalTokens: 0,
       usageComplete: false,
+      toolEvents: [],
     } satisfies RunMetrics);
   const usageComplete =
     current.usageComplete &&
@@ -254,7 +332,11 @@ export const finishRunMetrics = (
       node: SOLUTION_ARCHITECT_WORKFLOW_ID,
       label: "Solution architect workflow started.",
     });
-    events.push(...agentEventsFromSteps(steps));
+    events.push(
+      ...[...agentEventsFromSteps(steps), ...current.toolEvents].sort(
+        compareTimedEvents,
+      ),
+    );
   }
   if (terminal.status === "approval_required") {
     events.push({

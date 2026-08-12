@@ -5,6 +5,7 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "eval:deterministic": "pnpm --filter @repo/evals eval:deterministic",
+    "eval:model": "pnpm --filter @repo/evals eval:model",
     "lint": "turbo run lint",
     "test": "turbo run test",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",

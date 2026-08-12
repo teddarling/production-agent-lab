@@ -11,6 +11,7 @@ import { MastraRuntimeError } from "./errors.js";
 import {
   recordGenerationStarted,
   recordGenerationUsage,
+  withRunMetricsContext,
 } from "./run-metrics.js";
 import {
   AiArchitectureReportSchema,
@@ -57,15 +58,17 @@ const generateStructured = async <Output extends object>(
 
   recordGenerationStarted(runId);
   try {
-    const result = await agents[agentId].generate(prompt, {
-      structuredOutput: {
-        schema,
-        errorStrategy: "strict",
-        jsonPromptInjection: "auto",
-      },
-      toolChoice: "auto",
-      maxSteps: 4,
-    });
+    const result = await withRunMetricsContext(runId, () =>
+      agents[agentId].generate(prompt, {
+        structuredOutput: {
+          schema,
+          errorStrategy: "strict",
+          jsonPromptInjection: "auto",
+        },
+        toolChoice: "auto",
+        maxSteps: 4,
+      }),
+    );
     recordGenerationUsage(runId, result.totalUsage);
     generated = result;
   } catch (error) {

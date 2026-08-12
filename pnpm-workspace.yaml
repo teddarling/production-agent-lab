@@ -3,5 +3,6 @@ packages:
   - "packages/*"
 
 catalog:
+  ai: ^6.0.253
   vitest: ~3.2.4
   zod: ^4.0.0

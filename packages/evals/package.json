@@ -11,11 +11,15 @@
     "check-types": "tsc --noEmit",
     "eval:check": "tsx src/cli/check-regression.ts",
     "eval:deterministic": "tsx src/cli/run-deterministic-eval.ts",
+    "eval:model": "tsx src/cli/run-model-eval.ts",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run"
   },
   "dependencies": {
     "@repo/contracts": "workspace:*",
+    "@repo/mastra-runtime": "workspace:*",
+    "@repo/model-registry": "workspace:*",
+    "ai": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -268,6 +268,8 @@ const deferred = <T = void>() => {
   return { promise, resolve, reject };
 };
 
+type DeferredSignal = ReturnType<typeof deferred<void>>;
+
 const serializedCall = (call: LanguageModelV3CallOptions) =>
   JSON.stringify(call.prompt);
 
@@ -513,6 +515,8 @@ describe("Mastra registration", () => {
 
 describe("deterministic workflow execution", () => {
   it("runs native bounded tool loops across exactly the allowed specialist tools", async () => {
+    const credentialSentinel = "fake-tool-trace-credential-never-expose";
+    vi.stubEnv("OPENAI_API_KEY", credentialSentinel);
     const fetchSpy = captureFetch();
     const searchCapabilities = vi.fn(async () => [
       {
@@ -660,6 +664,58 @@ describe("deterministic workflow execution", () => {
     expect(integrationModel.doGenerateCalls).toHaveLength(4);
     expect(searchCapabilities).toHaveBeenCalledTimes(1);
     expect(lookupCapability).toHaveBeenCalledTimes(2);
+    const toolEvents = result.trace.filter(({ type }) =>
+      type.startsWith("tool."),
+    );
+    const expectedToolCalls = {
+      search_crm_capabilities: 1,
+      lookup_platform_capability: 2,
+      inspect_integration_requirements: 1,
+      estimate_automation_complexity: 1,
+    } as const;
+    expect(toolEvents).toHaveLength(10);
+    for (const [toolId, count] of Object.entries(expectedToolCalls)) {
+      const events = toolEvents.filter(({ node }) => node === toolId);
+      expect(events.filter(({ type }) => type === "tool.started")).toHaveLength(
+        count,
+      );
+      expect(
+        events.filter(({ type }) => type === "tool.completed"),
+      ).toHaveLength(count);
+      for (const event of events) {
+        expect(event.label).toBe(
+          `Tool ${toolId} ${event.type === "tool.started" ? "started" : "completed"}.`,
+        );
+        expect(event).not.toHaveProperty("data");
+        if (event.type === "tool.started") {
+          expect(event).not.toHaveProperty("durationMs");
+        } else {
+          expect(event.durationMs).toEqual(expect.any(Number));
+          expect(event.durationMs).toBeGreaterThanOrEqual(0);
+        }
+      }
+    }
+    for (let index = 1; index < result.trace.length; index += 1) {
+      expect(Date.parse(result.trace[index]!.timestamp)).toBeGreaterThanOrEqual(
+        Date.parse(result.trace[index - 1]!.timestamp),
+      );
+    }
+    const serializedTrace = JSON.stringify(result.trace);
+    for (const sentinel of [
+      credentialSentinel,
+      "ai-lookup-1",
+      "automation-estimate-1",
+      "integration-search-1",
+      "integration-lookup-1",
+      "integration-inspect-1",
+      "AI lead scoring",
+      "Estimate remains open",
+      "Lead",
+      "Opportunity",
+      "Custom fields",
+    ]) {
+      expect(serializedTrace).not.toContain(sentinel);
+    }
     for (const call of aiModel.doGenerateCalls) {
       expect(call.toolChoice).toEqual({ type: "auto" });
       expect(call.tools?.map(({ name }) => name)).toEqual(
@@ -735,6 +791,26 @@ describe("deterministic workflow execution", () => {
     expect(result.status).toBe("completed");
     expect(integrationModel.doGenerateCalls).toHaveLength(2);
     expect(JSON.stringify(result)).not.toContain(sentinel);
+    expect(result.trace.filter(({ type }) => type === "tool.started")).toEqual([
+      expect.objectContaining({
+        node: "search_crm_capabilities",
+        label: "Tool search_crm_capabilities started.",
+      }),
+    ]);
+    expect(
+      result.trace.filter(({ type }) => type === "tool.completed"),
+    ).toEqual([
+      expect.objectContaining({
+        node: "search_crm_capabilities",
+        label: "Tool search_crm_capabilities completed.",
+        durationMs: expect.any(Number),
+      }),
+    ]);
+    for (const event of result.trace.filter(({ type }) =>
+      type.startsWith("tool."),
+    )) {
+      expect(event).not.toHaveProperty("data");
+    }
     for (const spy of consoleSpies) expect(spy).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -1083,6 +1159,130 @@ describe("deterministic workflow execution", () => {
     expect(model.doGenerateCalls).toHaveLength(10);
   });
 
+  it("isolates tool traces when concurrent runs complete out of order", async () => {
+    const makeToolRuntime = (
+      canary: string,
+      toolCallId: string,
+      started: DeferredSignal,
+      release: DeferredSignal,
+    ) => {
+      let aiCall = 0;
+      const aiModel = new MockLanguageModelV3({
+        doGenerate: async (options) => {
+          if (aiCall++ === 0) {
+            return toolCallResult(toolCallId, "lookup_platform_capability", {
+              platform: canary,
+              capability: "Custom fields",
+            });
+          }
+          expect(serializedCall(options)).toContain(`evidence-${canary}`);
+          return modelResult(aiReport);
+        },
+      });
+      const lookupCapability = vi.fn(async () => {
+        started.resolve();
+        await release.promise;
+        return {
+          capability: "Custom fields",
+          support: "supported" as const,
+          summary: `evidence-${canary}`,
+          evidence: [`catalog-${canary}`],
+          limitations: [],
+        };
+      });
+      const runtime = createSolutionArchitectRuntime({
+        model: makeModel([modelResult(intake)]),
+        modelOverrides: {
+          "ai-architect": aiModel,
+          "automation-architect": makeModel([modelResult(automationReport)]),
+          "integration-architect": makeModel([modelResult(integrationReport)]),
+          "solution-architect": makeModel([modelResult(architectureDecision)]),
+        },
+        toolDependencies: {
+          capabilityResearch: {
+            searchCapabilities: vi.fn(),
+            lookupCapability,
+          },
+        },
+      });
+      return { runtime, lookupCapability };
+    };
+    const firstStarted = deferred<void>();
+    const firstRelease = deferred<void>();
+    const secondStarted = deferred<void>();
+    const secondRelease = deferred<void>();
+    const first = makeToolRuntime(
+      "first-run-canary",
+      "first-run-tool-call-id",
+      firstStarted,
+      firstRelease,
+    );
+    const second = makeToolRuntime(
+      "second-run-canary",
+      "second-run-tool-call-id",
+      secondStarted,
+      secondRelease,
+    );
+
+    let firstSettled = false;
+    const firstExecution = first.runtime.execute({ brief }).then((result) => {
+      firstSettled = true;
+      return result;
+    });
+    const secondExecution = second.runtime.execute({ brief });
+    await Promise.all([firstStarted.promise, secondStarted.promise]);
+    secondRelease.resolve();
+    const secondResult = await secondExecution;
+    expect(firstSettled).toBe(false);
+    firstRelease.resolve();
+    const firstResult = await firstExecution;
+
+    for (const [result, ownCanary, ownCallId, otherCanary, otherCallId] of [
+      [
+        firstResult,
+        "first-run-canary",
+        "first-run-tool-call-id",
+        "second-run-canary",
+        "second-run-tool-call-id",
+      ],
+      [
+        secondResult,
+        "second-run-canary",
+        "second-run-tool-call-id",
+        "first-run-canary",
+        "first-run-tool-call-id",
+      ],
+    ] as const) {
+      expect(result.status).toBe("completed");
+      expect(
+        result.trace
+          .filter(({ type }) => type.startsWith("tool."))
+          .map(({ type, node }) => ({ type, node })),
+      ).toEqual([
+        { type: "tool.started", node: "lookup_platform_capability" },
+        { type: "tool.completed", node: "lookup_platform_capability" },
+      ]);
+      const serializedTrace = JSON.stringify(result.trace);
+      for (const sentinel of [ownCanary, ownCallId, otherCanary, otherCallId]) {
+        expect(serializedTrace).not.toContain(sentinel);
+      }
+    }
+    expect(first.lookupCapability).toHaveBeenCalledTimes(1);
+    expect(second.lookupCapability).toHaveBeenCalledTimes(1);
+    expect(first.lookupCapability).toHaveBeenCalledWith({
+      platform: "first-run-canary",
+      capability: "Custom fields",
+    });
+    expect(second.lookupCapability).toHaveBeenCalledWith({
+      platform: "second-run-canary",
+      capability: "Custom fields",
+    });
+    const secondTraceIds = new Set(secondResult.trace.map(({ id }) => id));
+    expect(
+      firstResult.trace.filter(({ id }) => secondTraceIds.has(id)),
+    ).toHaveLength(0);
+  });
+
   it("uses safe lower bounds, preserves present provider totals, and marks incomplete usage", async () => {
     const usageByAgentId = {
       "intake-agent": {
@@ -1175,7 +1375,7 @@ describe("safe failure behavior", () => {
       },
     });
 
-    await expectFailedResult(
+    const result = await expectFailedResult(
       () => runtime.execute({ brief }),
       "INVALID_AGENT_OUTPUT",
     );
@@ -1183,6 +1383,37 @@ describe("safe failure behavior", () => {
     expect(integrationModel.doGenerateCalls).toHaveLength(4);
     expect(lookupCapability).toHaveBeenCalledTimes(4);
     expect(synthesisModel.doGenerateCalls).toHaveLength(0);
+    const repeatedToolEvents = result.trace.filter(({ type }) =>
+      type.startsWith("tool."),
+    );
+    expect(repeatedToolEvents).toHaveLength(8);
+    expect(
+      repeatedToolEvents.filter(({ type }) => type === "tool.started"),
+    ).toHaveLength(4);
+    expect(
+      repeatedToolEvents.filter(({ type }) => type === "tool.completed"),
+    ).toHaveLength(4);
+    for (const event of repeatedToolEvents) {
+      expect(event.node).toBe("lookup_platform_capability");
+      expect(event.label).toBe(
+        `Tool lookup_platform_capability ${event.type === "tool.started" ? "started" : "completed"}.`,
+      );
+      expect(event).not.toHaveProperty("data");
+      if (event.type === "tool.started") {
+        expect(event).not.toHaveProperty("durationMs");
+      } else {
+        expect(event.durationMs).toEqual(expect.any(Number));
+        expect(event.durationMs).toBeGreaterThanOrEqual(0);
+      }
+    }
+    for (let index = 1; index < repeatedToolEvents.length; index += 1) {
+      expect(
+        Date.parse(repeatedToolEvents[index]!.timestamp),
+      ).toBeGreaterThanOrEqual(
+        Date.parse(repeatedToolEvents[index - 1]!.timestamp),
+      );
+    }
+    expect(JSON.stringify(result.trace)).not.toContain("bounded-lookup-");
   });
 
   it("resolves invalid input as a failed result before any model call", async () => {

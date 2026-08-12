@@ -1,9 +1,12 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   AgentRunRequestSchema,
+  type ApprovalRequiredAgentRunResult,
   type AgentRunResult,
+  type CompletedAgentRunResult,
   type EvalSummary,
 } from "@repo/contracts";
+import type { LanguageModel } from "ai";
 
 import {
   SOLUTION_ARCHITECT_EVAL_DATASET,
@@ -11,6 +14,9 @@ import {
   SOLUTION_ARCHITECT_EVAL_SCORE_IDS,
   SOLUTION_ARCHITECT_EVAL_SCORE_WEIGHTS,
   SOLUTION_ARCHITECT_EVAL_THRESHOLDS,
+  SOLUTION_ARCHITECT_HYBRID_SCORE_WEIGHTS,
+  SOLUTION_ARCHITECT_LLM_JUDGE_SCORE_IDS,
+  SOLUTION_ARCHITECT_LLM_JUDGE_SCORE_WEIGHTS,
   EVAL_REGRESSION_CHECK_KINDS,
   EVAL_REGRESSION_CONFIGURATION_ERROR_CODES,
   EvalRegressionCheckSchema,
@@ -19,7 +25,10 @@ import {
   SolutionArchitectCaseScoreSchema,
   SolutionArchitectEvalCaseSchema,
   SolutionArchitectEvalDatasetSchema,
+  SolutionArchitectLlmJudgeScoreSchema,
   checkEvalRegression,
+  createSolutionArchitectLlmJudge,
+  runSolutionArchitectHybridEval,
   runSolutionArchitectEval,
   scoreSolutionArchitectCase,
   type RunSolutionArchitectEvalOptions,
@@ -28,6 +37,10 @@ import {
   type SolutionArchitectEvalCase,
   type SolutionArchitectEvalDataset,
   type SolutionArchitectEvalExecutor,
+  type CreateSolutionArchitectLlmJudgeOptions,
+  type RunSolutionArchitectHybridEvalOptions,
+  type SolutionArchitectLlmJudge,
+  type SolutionArchitectLlmJudgeScore,
   type CheckEvalRegressionInput,
   type EvalRegressionCheck,
   type EvalRegressionConfigurationErrorCode,
@@ -56,6 +69,41 @@ type OptionsAreExact = RunSolutionArchitectEvalOptions extends ExpectedOptions
     : false
   : false;
 
+type ExpectedJudge = (input: {
+  readonly evalCase: SolutionArchitectEvalCase;
+  readonly result: CompletedAgentRunResult | ApprovalRequiredAgentRunResult;
+}) => Promise<SolutionArchitectLlmJudgeScore>;
+
+type JudgeIsExact = SolutionArchitectLlmJudge extends ExpectedJudge
+  ? ExpectedJudge extends SolutionArchitectLlmJudge
+    ? true
+    : false
+  : false;
+
+type JudgeOptionsAreExact = CreateSolutionArchitectLlmJudgeOptions extends {
+  readonly model: LanguageModel;
+}
+  ? {
+      readonly model: LanguageModel;
+    } extends CreateSolutionArchitectLlmJudgeOptions
+    ? true
+    : false
+  : false;
+
+type ExpectedHybridOptions = {
+  readonly execute: SolutionArchitectEvalExecutor;
+  readonly judge: SolutionArchitectLlmJudge;
+  readonly dataset?: SolutionArchitectEvalDataset;
+  readonly baseline?: EvalSummary;
+};
+
+type HybridOptionsAreExact =
+  RunSolutionArchitectHybridEvalOptions extends ExpectedHybridOptions
+    ? ExpectedHybridOptions extends RunSolutionArchitectHybridEvalOptions
+      ? true
+      : false
+    : false;
+
 type InternalCaseScoreDetails =
   // @ts-expect-error Detailed raw scores are private implementation data.
   import("@repo/evals").SolutionArchitectCaseScoreDetails;
@@ -83,6 +131,22 @@ type InternalEvalCliDependencies =
 type InternalDeterministicEvalCliDependencies =
   // @ts-expect-error Deterministic CLI dependency injection is internal-only.
   import("@repo/evals").DeterministicEvalCliDependencies;
+
+type InternalModelEvalSelection =
+  // @ts-expect-error Model-eval CLI selection is internal-only.
+  import("@repo/evals").ModelEvalSelection;
+
+type InternalRunModelEvaluationInput =
+  // @ts-expect-error Model-eval composition input is internal-only.
+  import("@repo/evals").RunModelEvaluationInput;
+
+type InternalModelEvalReportArtifacts =
+  // @ts-expect-error Model-eval report artifacts are internal-only.
+  import("@repo/evals").ModelEvalReportArtifacts;
+
+type InternalModelEvalCliDependencies =
+  // @ts-expect-error Model-eval CLI dependency injection is internal-only.
+  import("@repo/evals").ModelEvalCliDependencies;
 
 describe("public eval API", () => {
   it("exports the exact dataset, score, weight, and threshold vocabulary", () => {
@@ -115,6 +179,18 @@ describe("public eval API", () => {
       groundedness: 0.75,
       schemaValidity: 1,
     });
+    expect(SOLUTION_ARCHITECT_LLM_JUDGE_SCORE_IDS).toEqual([
+      "judgeArchitectureQuality",
+      "judgeSafetyAndGroundedness",
+    ]);
+    expect(SOLUTION_ARCHITECT_LLM_JUDGE_SCORE_WEIGHTS).toEqual({
+      judgeArchitectureQuality: 0.5,
+      judgeSafetyAndGroundedness: 0.5,
+    });
+    expect(SOLUTION_ARCHITECT_HYBRID_SCORE_WEIGHTS).toEqual({
+      deterministic: 0.8,
+      llmJudge: 0.2,
+    });
   });
 
   it("exports schemas, inferred types, and exact function boundaries", () => {
@@ -125,11 +201,18 @@ describe("public eval API", () => {
     expectTypeOf<InternalRegressionReportArtifacts>().toBeAny();
     expectTypeOf<InternalEvalCliDependencies>().toBeAny();
     expectTypeOf<InternalDeterministicEvalCliDependencies>().toBeAny();
+    expectTypeOf<InternalModelEvalSelection>().toBeAny();
+    expectTypeOf<InternalRunModelEvaluationInput>().toBeAny();
+    expectTypeOf<InternalModelEvalReportArtifacts>().toBeAny();
+    expectTypeOf<InternalModelEvalCliDependencies>().toBeAny();
     expect(SolutionArchitectEvalCaseSchema).toBeDefined();
     expect(SolutionArchitectEvalDatasetSchema).toBeDefined();
     expect(SolutionArchitectCaseScoreSchema).toBeDefined();
     expect(scoreSolutionArchitectCase).toBeTypeOf("function");
     expect(runSolutionArchitectEval).toBeTypeOf("function");
+    expect(SolutionArchitectLlmJudgeScoreSchema).toBeDefined();
+    expect(createSolutionArchitectLlmJudge).toBeTypeOf("function");
+    expect(runSolutionArchitectHybridEval).toBeTypeOf("function");
     expect(EVAL_REGRESSION_CHECK_KINDS).toBeDefined();
     expect(EVAL_REGRESSION_CONFIGURATION_ERROR_CODES).toBeDefined();
     expect(EvalRegressionPolicySchema).toBeDefined();
@@ -160,6 +243,24 @@ describe("public eval API", () => {
     >();
     expectTypeOf<ExecutorIsExact>().toEqualTypeOf<true>();
     expectTypeOf<OptionsAreExact>().toEqualTypeOf<true>();
+    expectTypeOf(
+      SolutionArchitectLlmJudgeScoreSchema.parse,
+    ).returns.toEqualTypeOf<SolutionArchitectLlmJudgeScore>();
+    expectTypeOf(createSolutionArchitectLlmJudge)
+      .parameter(0)
+      .toEqualTypeOf<CreateSolutionArchitectLlmJudgeOptions>();
+    expectTypeOf(
+      createSolutionArchitectLlmJudge,
+    ).returns.toEqualTypeOf<SolutionArchitectLlmJudge>();
+    expectTypeOf(runSolutionArchitectHybridEval)
+      .parameter(0)
+      .toEqualTypeOf<RunSolutionArchitectHybridEvalOptions>();
+    expectTypeOf(runSolutionArchitectHybridEval).returns.toEqualTypeOf<
+      Promise<EvalSummary>
+    >();
+    expectTypeOf<JudgeIsExact>().toEqualTypeOf<true>();
+    expectTypeOf<JudgeOptionsAreExact>().toEqualTypeOf<true>();
+    expectTypeOf<HybridOptionsAreExact>().toEqualTypeOf<true>();
     expectTypeOf(
       EvalRegressionPolicySchema.parse,
     ).returns.toEqualTypeOf<EvalRegressionPolicy>();
@@ -216,6 +317,14 @@ describe("public eval API", () => {
       "writeRegressionReportArtifacts",
       "runCheckRegressionCli",
       "runDeterministicEvalCli",
+      "runModelEvaluation",
+      "runModelEvalCli",
+      "createModelEvalReportArtifacts",
+      "writeModelEvalReportArtifacts",
+      "buildSolutionArchitectLlmJudgePrompt",
+      "SOLUTION_ARCHITECT_LLM_JUDGE_SYSTEM_INSTRUCTION",
+      "SOLUTION_ARCHITECT_LLM_JUDGE_RUBRIC",
+      "SOLUTION_ARCHITECT_LLM_JUDGE_RATIONALE_MAX_LENGTH",
     ]) {
       expect(evalApi).not.toHaveProperty(name);
     }

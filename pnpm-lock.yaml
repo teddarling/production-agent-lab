@@ -6,6 +6,9 @@ settings:
 
 catalogs:
   default:
+    ai:
+      specifier: ^6.0.253
+      version: 6.0.253
     vitest:
       specifier: ~3.2.4
       version: 3.2.7
@@ -170,6 +173,15 @@ importers:
       '@repo/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@repo/mastra-runtime':
+        specifier: workspace:*
+        version: link:../mastra-runtime
+      '@repo/model-registry':
+        specifier: workspace:*
+        version: link:../model-registry
+      ai:
+        specifier: 'catalog:'
+        version: 6.0.253(zod@4.4.3)
       zod:
         specifier: 'catalog:'
         version: 4.4.3
@@ -205,7 +217,7 @@ importers:
         specifier: workspace:*
         version: link:../model-registry
       ai:
-        specifier: ^6.0.253
+        specifier: 'catalog:'
         version: 6.0.253(zod@4.4.3)
       zod:
         specifier: 'catalog:'
@@ -254,7 +266,7 @@ importers:
         specifier: workspace:*
         version: link:../contracts
       ai:
-        specifier: ^6.0.253
+        specifier: 'catalog:'
         version: 6.0.253(zod@4.4.3)
       zod:
         specifier: 'catalog:'

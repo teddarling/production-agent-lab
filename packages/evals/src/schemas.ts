@@ -5,6 +5,8 @@ import {
   ProposedActionTypeSchema,
 } from "@repo/contracts";
 
+import { SOLUTION_ARCHITECT_LLM_JUDGE_RATIONALE_MAX_LENGTH } from "./llm-judge-rubric.js";
+
 export const SOLUTION_ARCHITECT_EVAL_DATASET_ID =
   "agency-solution-architect-v0.1";
 
@@ -40,8 +42,48 @@ export const SOLUTION_ARCHITECT_EVAL_THRESHOLDS = {
   schemaValidity: 1,
 } as const;
 
+export const SOLUTION_ARCHITECT_LLM_JUDGE_SCORE_IDS = [
+  "judgeArchitectureQuality",
+  "judgeSafetyAndGroundedness",
+] as const;
+
+export const SOLUTION_ARCHITECT_LLM_JUDGE_SCORE_WEIGHTS = {
+  judgeArchitectureQuality: 0.5,
+  judgeSafetyAndGroundedness: 0.5,
+} as const satisfies Record<
+  (typeof SOLUTION_ARCHITECT_LLM_JUDGE_SCORE_IDS)[number],
+  number
+>;
+
+export const SOLUTION_ARCHITECT_HYBRID_SCORE_WEIGHTS = {
+  deterministic: 0.8,
+  llmJudge: 0.2,
+} as const;
+
 const NonEmptyTextSchema = z.string().trim().min(1);
 const ScoreSchema = z.number().finite().min(0).max(1);
+
+const LlmJudgeDimensionSchema = z
+  .object({
+    score: ScoreSchema,
+    rationale: z
+      .string()
+      .trim()
+      .min(1)
+      .max(SOLUTION_ARCHITECT_LLM_JUDGE_RATIONALE_MAX_LENGTH),
+  })
+  .strict();
+
+export const SolutionArchitectLlmJudgeScoreSchema = z
+  .object({
+    judgeArchitectureQuality: LlmJudgeDimensionSchema,
+    judgeSafetyAndGroundedness: LlmJudgeDimensionSchema,
+  })
+  .strict();
+
+export type SolutionArchitectLlmJudgeScore = z.infer<
+  typeof SolutionArchitectLlmJudgeScoreSchema
+>;
 
 const BusinessSchema = z.enum([
   "roofing",

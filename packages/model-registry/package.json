@@ -19,7 +19,7 @@
     "@ai-sdk/xai": "^3.0.119",
     "@openrouter/ai-sdk-provider": "^2.10.0",
     "@repo/contracts": "workspace:*",
-    "ai": "^6.0.253",
+    "ai": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

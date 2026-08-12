@@ -1,4 +1,11 @@
-import { EvalSummarySchema, type EvalSummary } from "@repo/contracts";
+import {
+  MODEL_STRATEGIES,
+  PROVIDER_IDS,
+  EvalSummarySchema,
+  type EvalSummary,
+  type ModelStrategy,
+  type ProviderId,
+} from "@repo/contracts";
 
 import { runSolutionArchitectEval } from "../run-eval.js";
 import {
@@ -8,9 +15,12 @@ import {
   type EvalRegressionPolicy,
 } from "../regression.js";
 import { createRegressionReportArtifacts } from "../regression-report.js";
+import { createModelEvalReportArtifacts } from "../regression-report.js";
+import type { RunModelEvaluationInput } from "../run-model-eval.js";
 import type {
   DeterministicEvalCliDependencies,
   EvalCliDependencies,
+  ModelEvalCliDependencies,
 } from "./dependencies.js";
 
 type ExitCode = 0 | 1 | 2;
@@ -25,6 +35,10 @@ interface GenericArguments {
 }
 
 interface DeterministicArguments {
+  readonly outputDirectory?: string;
+}
+
+interface ModelEvalArguments extends RunModelEvaluationInput {
   readonly outputDirectory?: string;
 }
 
@@ -95,6 +109,58 @@ const parseDeterministicArguments = (
   return values["--output-dir"] === undefined
     ? {}
     : { outputDirectory: values["--output-dir"] };
+};
+
+const parseModelEvalArguments = (
+  argv: readonly string[],
+): ModelEvalArguments => {
+  const values = parseOptions(argv, [
+    "--runtime-provider",
+    "--runtime-strategy",
+    "--judge-provider",
+    "--judge-strategy",
+    "--output-dir",
+  ]);
+  const runtimeStrategy = values["--runtime-strategy"] ?? "balanced";
+  const judgeStrategy = values["--judge-strategy"] ?? "quality";
+  const runtimeProvider = values["--runtime-provider"];
+  const judgeProvider = values["--judge-provider"];
+  if (!MODEL_STRATEGIES.includes(runtimeStrategy as ModelStrategy)) {
+    throw new CliArgumentError("Invalid arguments: invalid runtime strategy.");
+  }
+  if (!MODEL_STRATEGIES.includes(judgeStrategy as ModelStrategy)) {
+    throw new CliArgumentError("Invalid arguments: invalid judge strategy.");
+  }
+  if (
+    runtimeProvider !== undefined &&
+    !PROVIDER_IDS.includes(runtimeProvider as ProviderId)
+  ) {
+    throw new CliArgumentError("Invalid arguments: invalid runtime provider.");
+  }
+  if (
+    judgeProvider !== undefined &&
+    !PROVIDER_IDS.includes(judgeProvider as ProviderId)
+  ) {
+    throw new CliArgumentError("Invalid arguments: invalid judge provider.");
+  }
+
+  return {
+    runtime: {
+      strategy: runtimeStrategy as ModelStrategy,
+      ...(runtimeProvider === undefined
+        ? {}
+        : { providerOverride: runtimeProvider as ProviderId }),
+    },
+    judge: {
+      strategy: judgeStrategy as ModelStrategy,
+      ...(judgeProvider === undefined
+        ? {}
+        : { providerOverride: judgeProvider as ProviderId }),
+    },
+    ...(values["--output-dir"] === undefined
+      ? {}
+      : { outputDirectory: values["--output-dir"] }),
+  };
 };
 
 const failedCheckLine = (
@@ -212,6 +278,39 @@ export const runDeterministicEvalCli = async (
     return check.passed ? 0 : 1;
   } catch (error) {
     printSafeError(error, dependencies.stderr);
+    return 2;
+  }
+};
+
+export const runModelEvalCli = async (
+  argv: readonly string[],
+  dependencies: ModelEvalCliDependencies,
+): Promise<ExitCode> => {
+  try {
+    const { outputDirectory, ...selections } = parseModelEvalArguments(argv);
+    const summary = EvalSummarySchema.parse(
+      await dependencies.runEvaluation(selections),
+    );
+    dependencies.stdout(
+      `Model eval: ${summary.failures.length === 0 ? "PASS" : "FAIL"}`,
+    );
+    dependencies.stdout(`Dataset: ${summary.dataset}`);
+    dependencies.stdout(`Cases: ${summary.cases}`);
+    dependencies.stdout(`Overall: ${summary.overallScore.toFixed(4)}`);
+    dependencies.stdout(`Failures: ${summary.failures.length}`);
+    if (outputDirectory !== undefined) {
+      await dependencies.writeArtifacts(
+        outputDirectory,
+        createModelEvalReportArtifacts(summary, selections),
+      );
+    }
+    return summary.failures.length === 0 ? 0 : 1;
+  } catch (error) {
+    dependencies.stderr(
+      error instanceof CliArgumentError
+        ? error.message
+        : "Model eval error: The command could not be completed.",
+    );
     return 2;
   }
 };
