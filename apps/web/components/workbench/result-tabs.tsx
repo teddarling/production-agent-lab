@@ -1,6 +1,6 @@
 "use client";
 
-import type { AgentRunResult } from "@repo/contracts";
+import type { AgentRunResult, TraceEvent } from "@repo/contracts";
 import { EmptyState } from "@repo/ai/components/empty-state";
 import {
   Tabs,
@@ -9,13 +9,16 @@ import {
   TabsTrigger,
 } from "@repo/ai/components/tabs";
 
+import { WorkflowGraph } from "@/components/workbench/workflow-graph";
 import { workbenchContent } from "@/lib/workbench-content";
 
 export interface ResultTabsProps {
   result?: AgentRunResult;
+  /** Trace currently visible: revealed demo prefix, or the resolved run's. */
+  trace: ReadonlyArray<TraceEvent>;
 }
 
-export function ResultTabs({ result }: ResultTabsProps) {
+export function ResultTabs({ result, trace }: ResultTabsProps) {
   return (
     <Tabs
       defaultValue="graph"
@@ -35,6 +38,8 @@ export function ResultTabs({ result }: ResultTabsProps) {
             <pre className="max-h-[480px] overflow-auto rounded-lg border border-border bg-muted/50 p-4 font-mono text-xs leading-relaxed">
               <code>{JSON.stringify(result, null, 2)}</code>
             </pre>
+          ) : tab.id === "graph" && trace.length > 0 ? (
+            <WorkflowGraph trace={trace} />
           ) : (
             <EmptyState
               title={tab.emptyTitle}

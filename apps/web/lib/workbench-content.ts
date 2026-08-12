@@ -70,6 +70,13 @@ export interface WorkbenchContent {
     readonly finishedNotice: string;
     readonly runLiveButton: string;
   };
+  readonly graph: {
+    readonly regionLabel: string;
+    readonly topologySummary: string;
+    readonly parallelCaption: string;
+    readonly fallbackBadge: string;
+    readonly approvalStatusLabel: string;
+  };
   readonly settings: {
     readonly triggerLabel: string;
     readonly title: string;
@@ -145,6 +152,14 @@ export const workbenchContent: WorkbenchContent = {
     finishedNotice:
       "Demo complete. The tabs below show the recorded run exactly as a live run would.",
     runLiveButton: "Run Live With Your API Key",
+  },
+  graph: {
+    regionLabel: "Workflow graph",
+    topologySummary:
+      "Intake fans out to three architects in parallel; Synthesis merges their plans and hands off to the Approval Gate.",
+    parallelCaption: "Runs in parallel",
+    fallbackBadge: "Fallback",
+    approvalStatusLabel: "Needs approval",
   },
   settings: {
     triggerLabel: "API keys",

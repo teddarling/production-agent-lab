@@ -29,6 +29,7 @@ import {
   selectLatestResult,
 } from "@/lib/run-machine";
 import { useDemoPlayback } from "@/lib/use-demo-playback";
+import { selectVisibleTrace } from "@/lib/visible-trace";
 import { workbenchContent } from "@/lib/workbench-content";
 
 export function Workbench() {
@@ -101,7 +102,14 @@ export function Workbench() {
             trace={roofingDemoRun.result.trace}
             onRunLive={() => setSettingsOpen(true)}
           />
-          <ResultTabs result={selectLatestResult(state)} />
+          <ResultTabs
+            result={selectLatestResult(state)}
+            trace={selectVisibleTrace(
+              state,
+              demo.state,
+              roofingDemoRun.result.trace,
+            )}
+          />
         </main>
       </div>
 
