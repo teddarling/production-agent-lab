@@ -1,21 +1,16 @@
 /**
- * Single source of truth for the workbench copy, scenario, strategy options,
- * tab definitions, and client-side error messages.
+ * Single source of truth for the workbench copy, scenario, tab definitions,
+ * and client-side error messages. Provider and strategy options live in
+ * `lib/provider-config.ts`.
  *
  * Pure data — no React, no side effects — so both the components and the tests
  * read the same strings.
  */
-import type { ModelStrategy } from "@repo/contracts";
 
 export interface WorkbenchScenario {
   readonly id: string;
   readonly name: string;
   readonly exampleBrief: string;
-}
-
-export interface StrategyOption {
-  readonly value: ModelStrategy;
-  readonly label: string;
 }
 
 export interface WorkbenchTab {
@@ -40,13 +35,11 @@ export interface WorkbenchContent {
     readonly heading: string;
     readonly scenarioLabel: string;
     readonly strategyLabel: string;
-    readonly providerLabel: string;
-    readonly modelLabel: string;
-    readonly autoOptionLabel: string;
-    readonly overridesHint: string;
+    readonly routingHeading: string;
+    readonly chainPresetHint: string;
+    readonly chainCustomHint: string;
   };
   readonly scenario: WorkbenchScenario;
-  readonly strategies: readonly StrategyOption[];
   readonly brief: {
     readonly label: string;
     readonly placeholder: string;
@@ -80,10 +73,10 @@ export const workbenchContent: WorkbenchContent = {
     heading: "Configuration",
     scenarioLabel: "Scenario",
     strategyLabel: "Strategy",
-    providerLabel: "Provider",
-    modelLabel: "Model",
-    autoOptionLabel: "Auto — strategy default",
-    overridesHint: "Provider and model overrides unlock with the Custom strategy.",
+    routingHeading: "Routing chain",
+    chainPresetHint: "Chain set by the selected strategy. Choose Custom to edit.",
+    chainCustomHint:
+      "Primary is sent as the run override; fallbacks preview the intended chain. The v0.1 contract carries a single override.",
   },
   scenario: {
     id: "agency-solution-architect",
@@ -91,11 +84,6 @@ export const workbenchContent: WorkbenchContent = {
     exampleBrief:
       "Peak Ridge Roofing is a 45-person residential roofing company in the Denver metro area. Leads arrive by phone, a website form, and referrals, and are tracked in a shared spreadsheet. Estimates are written by hand from roof measurements, take three to five days to turn around, and vary between estimators. They want an AI-assisted intake and quoting workflow that captures every lead, drafts consistent estimates from measurements and current material pricing, routes each estimate to the owner for approval, and follows up with the customer automatically. They already use QuickBooks for accounting and JobNimbus as a lightweight CRM, and both must stay.",
   },
-  strategies: [
-    { value: "quality", label: "Quality" },
-    { value: "balanced", label: "Balanced" },
-    { value: "fast", label: "Fast" },
-  ],
   brief: {
     label: "Client brief",
     placeholder: "Paste the client brief, or start from the example.",

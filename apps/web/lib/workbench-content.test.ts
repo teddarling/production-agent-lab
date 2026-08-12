@@ -3,21 +3,16 @@ import { describe, expect, it } from "vitest";
 import { workbenchContent } from "@/lib/workbench-content";
 
 /**
- * Milestone B — AC1: workbench content module.
+ * Milestone B — AC1 and Milestone C — AC5: workbench content module.
  *
  * This file is the single place where the exact workbench copy is pinned.
- * Every other Milestone B test imports `workbenchContent` and asserts against
- * these values rather than duplicating the strings.
+ * Every other workbench test imports `workbenchContent` and asserts against
+ * these values rather than duplicating the strings. Provider/strategy options
+ * are pinned separately in `lib/provider-config.test.ts`.
  */
 
 const EXPECTED_EXAMPLE_BRIEF =
   "Peak Ridge Roofing is a 45-person residential roofing company in the Denver metro area. Leads arrive by phone, a website form, and referrals, and are tracked in a shared spreadsheet. Estimates are written by hand from roof measurements, take three to five days to turn around, and vary between estimators. They want an AI-assisted intake and quoting workflow that captures every lead, drafts consistent estimates from measurements and current material pricing, routes each estimate to the owner for approval, and follows up with the customer automatically. They already use QuickBooks for accounting and JobNimbus as a lightweight CRM, and both must stay.";
-
-const EXPECTED_STRATEGIES = [
-  { value: "quality", label: "Quality" },
-  { value: "balanced", label: "Balanced" },
-  { value: "fast", label: "Fast" },
-] as const;
 
 const EXPECTED_TABS = [
   {
@@ -71,19 +66,22 @@ describe("AC1: top-level workbench copy", () => {
   });
 });
 
-describe("AC1: configuration copy", () => {
-  it("AC1: pins every configuration string", () => {
-    expect(workbenchContent.configuration.heading).toBe("Configuration");
-    expect(workbenchContent.configuration.scenarioLabel).toBe("Scenario");
-    expect(workbenchContent.configuration.strategyLabel).toBe("Strategy");
-    expect(workbenchContent.configuration.providerLabel).toBe("Provider");
-    expect(workbenchContent.configuration.modelLabel).toBe("Model");
-    expect(workbenchContent.configuration.autoOptionLabel).toBe(
-      "Auto — strategy default",
-    );
-    expect(workbenchContent.configuration.overridesHint).toBe(
-      "Provider and model overrides unlock with the Custom strategy.",
-    );
+describe("AC5: configuration copy", () => {
+  it("AC5: pins the configuration block exactly, with no legacy keys", () => {
+    expect(workbenchContent.configuration).toEqual({
+      heading: "Configuration",
+      scenarioLabel: "Scenario",
+      strategyLabel: "Strategy",
+      routingHeading: "Routing chain",
+      chainPresetHint:
+        "Chain set by the selected strategy. Choose Custom to edit.",
+      chainCustomHint:
+        "Primary is sent as the run override; fallbacks preview the intended chain. The v0.1 contract carries a single override.",
+    });
+  });
+
+  it("AC5: no longer exposes a strategies member", () => {
+    expect("strategies" in workbenchContent).toBe(false);
   });
 });
 
@@ -99,22 +97,6 @@ describe("AC1: scenario", () => {
     );
     expect(workbenchContent.scenario.exampleBrief).not.toContain("\n");
     expect(workbenchContent.scenario.exampleBrief.endsWith("\n")).toBe(false);
-  });
-});
-
-describe("AC1: strategies", () => {
-  it("AC1: exposes quality/balanced/fast in order with their labels", () => {
-    expect(workbenchContent.strategies.map((strategy) => strategy.value)).toEqual([
-      "quality",
-      "balanced",
-      "fast",
-    ]);
-    expect(
-      workbenchContent.strategies.map((strategy) => ({
-        value: strategy.value,
-        label: strategy.label,
-      })),
-    ).toEqual([...EXPECTED_STRATEGIES]);
   });
 });
 

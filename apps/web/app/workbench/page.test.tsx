@@ -4,13 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import WorkbenchPage, { metadata } from "@/app/workbench/page";
+import { MODELS, PROVIDERS, STRATEGY_PRESETS } from "@/lib/provider-config";
+import type { RoutingChain } from "@/lib/provider-config";
 import { agentRunResultSchema } from "@/lib/schemas";
 import { workbenchContent } from "@/lib/workbench-content";
 
 /**
- * Milestone B — AC2–AC13: the /workbench page rendered in jsdom.
+ * Milestone B — AC2–AC13 and Milestone C — AC7–AC15: the /workbench page
+ * rendered in jsdom.
  *
- * Exact copy is pinned in `lib/workbench-content.test.ts` (AC1); this file
+ * Exact copy is pinned in `lib/workbench-content.test.ts`; provider and
+ * strategy options are pinned in `lib/provider-config.test.ts`. This file
  * asserts the page renders that content with the required structure and run
  * behavior. Global `fetch` is stubbed for the run-flow criteria.
  */
@@ -66,6 +70,44 @@ const deferredResponse = () => {
 
 const tabByLabel = (label: string) =>
   workbenchContent.tabs.find((tab) => tab.label === label);
+
+const CHAIN_SELECT_NAMES = [
+  "Primary provider",
+  "Primary model",
+  "Fallback 1 provider",
+  "Fallback 1 model",
+  "Fallback 2 provider",
+  "Fallback 2 model",
+] as const;
+
+const STRATEGY_RADIO_NAMES = ["Quality", "Balanced", "Fast", "Custom"] as const;
+
+const configRail = () =>
+  screen.getByRole("complementary", { name: "Configuration" });
+
+const routingChainGroup = () =>
+  screen.getByRole("group", { name: workbenchContent.configuration.routingHeading });
+
+const combobox = (name: string) => screen.getByRole("combobox", { name });
+
+const expectChainValues = (chain: RoutingChain) => {
+  expect(combobox("Primary provider")).toHaveValue(chain.primary.provider);
+  expect(combobox("Primary model")).toHaveValue(chain.primary.model);
+  expect(combobox("Fallback 1 provider")).toHaveValue(chain.fallback1.provider);
+  expect(combobox("Fallback 1 model")).toHaveValue(chain.fallback1.model);
+  expect(combobox("Fallback 2 provider")).toHaveValue(chain.fallback2.provider);
+  expect(combobox("Fallback 2 model")).toHaveValue(chain.fallback2.model);
+};
+
+const expectChainDisabled = (disabled: boolean) => {
+  for (const name of CHAIN_SELECT_NAMES) {
+    if (disabled) {
+      expect(combobox(name)).toBeDisabled();
+    } else {
+      expect(combobox(name)).toBeEnabled();
+    }
+  }
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -128,21 +170,28 @@ describe("AC3: header", () => {
   });
 });
 
-describe("AC4: configuration rail", () => {
-  it("AC4: renders a complementary landmark named Configuration with a level-2 heading", () => {
+// ---------------------------------------------------------------------------
+// Milestone C — AC7–AC14 (provider configuration rail). These supersede the
+// Milestone B "AC4: configuration rail" block. Milestone B criteria keep their
+// own numbering in the surrounding describes.
+// ---------------------------------------------------------------------------
+
+describe("AC7: scenario select regression", () => {
+  it("AC7: the rail is a complementary landmark named Configuration with a level-2 heading", () => {
     render(<WorkbenchPage />);
 
-    const rail = screen.getByRole("complementary", { name: "Configuration" });
     expect(
-      within(rail).getByRole("heading", { level: 2, name: "Configuration" }),
+      within(configRail()).getByRole("heading", {
+        level: 2,
+        name: workbenchContent.configuration.heading,
+      }),
     ).toBeVisible();
   });
 
-  it("AC4: the Scenario select is enabled with the single scenario selected", () => {
+  it("AC7: the Scenario select is enabled with the single scenario selected", () => {
     render(<WorkbenchPage />);
 
-    const rail = screen.getByRole("complementary", { name: "Configuration" });
-    const select = within(rail).getByRole("combobox", {
+    const select = within(configRail()).getByRole("combobox", {
       name: workbenchContent.configuration.scenarioLabel,
     });
     expect(select).toBeEnabled();
@@ -153,65 +202,178 @@ describe("AC4: configuration rail", () => {
     expect((options[0] as HTMLOptionElement).selected).toBe(true);
     expect(select).toHaveValue(workbenchContent.scenario.id);
   });
+});
 
-  it("AC4: the Strategy select is enabled with three options, defaulting to balanced", () => {
+describe("AC8: strategy radiogroup", () => {
+  it("AC8: renders four strategy radios in order inside the Configuration landmark", () => {
     render(<WorkbenchPage />);
 
-    const rail = screen.getByRole("complementary", { name: "Configuration" });
-    const select = within(rail).getByRole("combobox", {
+    const group = within(configRail()).getByRole("radiogroup", {
       name: workbenchContent.configuration.strategyLabel,
     });
-    expect(select).toBeEnabled();
+    const radios = within(group).getAllByRole("radio");
 
-    const options = within(select).getAllByRole("option");
-    expect(options).toHaveLength(3);
-    expect(options.map((option) => option.textContent?.trim())).toEqual([
-      "Quality",
-      "Balanced",
-      "Fast",
-    ]);
-    expect(select).toHaveValue("balanced");
-  });
-
-  it("AC4: the Provider select is disabled with a single Auto option", () => {
-    render(<WorkbenchPage />);
-
-    const rail = screen.getByRole("complementary", { name: "Configuration" });
-    const select = within(rail).getByRole("combobox", {
-      name: workbenchContent.configuration.providerLabel,
+    expect(radios).toHaveLength(4);
+    radios.forEach((radio, index) => {
+      expect(radio).toHaveAccessibleName(STRATEGY_RADIO_NAMES[index] ?? "");
     });
-    expect(select).toBeDisabled();
-
-    const options = within(select).getAllByRole("option");
-    expect(options).toHaveLength(1);
-    expect(options[0]?.textContent?.trim()).toBe(
-      workbenchContent.configuration.autoOptionLabel,
-    );
   });
 
-  it("AC4: the Model select is disabled with a single Auto option", () => {
+  it("AC8: Balanced is checked on initial render", () => {
     render(<WorkbenchPage />);
 
-    const rail = screen.getByRole("complementary", { name: "Configuration" });
-    const select = within(rail).getByRole("combobox", {
-      name: workbenchContent.configuration.modelLabel,
-    });
-    expect(select).toBeDisabled();
-
-    const options = within(select).getAllByRole("option");
-    expect(options).toHaveLength(1);
-    expect(options[0]?.textContent?.trim()).toBe(
-      workbenchContent.configuration.autoOptionLabel,
-    );
+    expect(screen.getByRole("radio", { name: "Balanced" })).toBeChecked();
+    for (const name of ["Quality", "Fast", "Custom"]) {
+      expect(screen.getByRole("radio", { name })).not.toBeChecked();
+    }
   });
 
-  it("AC4: the overrides hint is visible inside the landmark", () => {
+  it("AC8: the Strategy control is no longer a combobox", () => {
     render(<WorkbenchPage />);
 
-    const rail = screen.getByRole("complementary", { name: "Configuration" });
     expect(
-      within(rail).getByText(workbenchContent.configuration.overridesHint),
+      screen.queryByRole("combobox", {
+        name: workbenchContent.configuration.strategyLabel,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("AC9: preset chain display", () => {
+  it("AC9: the routing chain group exposes exactly six named comboboxes, all disabled", () => {
+    render(<WorkbenchPage />);
+
+    const selects = within(routingChainGroup()).getAllByRole("combobox");
+
+    expect(selects).toHaveLength(6);
+    selects.forEach((select, index) => {
+      expect(select).toHaveAccessibleName(CHAIN_SELECT_NAMES[index] ?? "");
+      expect(select).toBeDisabled();
+    });
+  });
+
+  it("AC9: the initial chain values are the balanced preset", () => {
+    render(<WorkbenchPage />);
+
+    expectChainValues(STRATEGY_PRESETS.balanced);
+  });
+
+  it("AC9: the preset hint is shown and the custom hint is absent", () => {
+    render(<WorkbenchPage />);
+
+    expect(
+      screen.getByText(workbenchContent.configuration.chainPresetHint),
     ).toBeVisible();
+    expect(
+      screen.queryByText(workbenchContent.configuration.chainCustomHint),
+    ).toBeNull();
+  });
+
+  it("AC9: choosing Quality switches the chain values while keeping them disabled", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+
+    await user.click(screen.getByRole("radio", { name: "Quality" }));
+
+    expect(screen.getByRole("radio", { name: "Quality" })).toBeChecked();
+    expectChainValues(STRATEGY_PRESETS.quality);
+    expectChainDisabled(true);
+  });
+});
+
+describe("AC10: custom mode reveal", () => {
+  it("AC10: Custom after Fast enables the six selects seeded with the fast chain", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+
+    await user.click(screen.getByRole("radio", { name: "Fast" }));
+    await user.click(screen.getByRole("radio", { name: "Custom" }));
+
+    expect(screen.getByRole("radio", { name: "Custom" })).toBeChecked();
+    expectChainDisabled(false);
+    expectChainValues(STRATEGY_PRESETS.fast);
+  });
+
+  it("AC10: custom mode swaps the preset hint for the custom hint", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+
+    await user.click(screen.getByRole("radio", { name: "Fast" }));
+    await user.click(screen.getByRole("radio", { name: "Custom" }));
+
+    expect(
+      screen.getByText(workbenchContent.configuration.chainCustomHint),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(workbenchContent.configuration.chainPresetHint),
+    ).toBeNull();
+  });
+});
+
+describe("AC11: custom editing", () => {
+  const enterCustom = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole("radio", { name: "Custom" }));
+  };
+
+  it("AC11: the primary provider select lists the five providers in order", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+    await enterCustom(user);
+
+    const options = within(combobox("Primary provider")).getAllByRole("option");
+
+    expect(options.map((option) => option.textContent?.trim())).toEqual(
+      PROVIDERS.map((provider) => provider.label),
+    );
+  });
+
+  it("AC11: changing the primary provider resets its model and model options", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+    await enterCustom(user);
+
+    await user.selectOptions(combobox("Primary provider"), "openai");
+
+    expect(combobox("Primary provider")).toHaveValue("openai");
+    expect(combobox("Primary model")).toHaveValue("gpt-5.1");
+    expect(
+      within(combobox("Primary model"))
+        .getAllByRole("option")
+        .map((option) => option.textContent?.trim()),
+    ).toEqual(MODELS.openai.map((model) => model.label));
+  });
+
+  it("AC11: editing the primary row leaves the fallback rows untouched", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+    await enterCustom(user);
+
+    await user.selectOptions(combobox("Primary provider"), "openai");
+
+    expect(combobox("Fallback 1 provider")).toHaveValue(
+      STRATEGY_PRESETS.balanced.fallback1.provider,
+    );
+    expect(combobox("Fallback 1 model")).toHaveValue(
+      STRATEGY_PRESETS.balanced.fallback1.model,
+    );
+    expect(combobox("Fallback 2 provider")).toHaveValue(
+      STRATEGY_PRESETS.balanced.fallback2.provider,
+    );
+    expect(combobox("Fallback 2 model")).toHaveValue(
+      STRATEGY_PRESETS.balanced.fallback2.model,
+    );
+  });
+
+  it("AC11: choosing another model keeps the selected provider", async () => {
+    const user = userEvent.setup();
+    render(<WorkbenchPage />);
+    await enterCustom(user);
+
+    await user.selectOptions(combobox("Primary provider"), "openai");
+    await user.selectOptions(combobox("Primary model"), "gpt-4.1");
+
+    expect(combobox("Primary model")).toHaveValue("gpt-4.1");
+    expect(combobox("Primary provider")).toHaveValue("openai");
   });
 });
 
@@ -345,12 +507,10 @@ describe("AC9: initial run status", () => {
   });
 });
 
-describe("AC10: submitting a run", () => {
-  it("AC10: posts the brief and selected strategy once, and shows the in-flight state", async () => {
+describe("AC12: preset run payload", () => {
+  it("AC12: posts the brief and the selected preset strategy, with no override keys", async () => {
     const user = userEvent.setup();
-    const deferred = deferredResponse();
-    const fetchMock = vi.fn(() => deferred.promise);
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = stubFetchResolving(failedFixture);
 
     render(<WorkbenchPage />);
 
@@ -359,15 +519,11 @@ describe("AC10: submitting a run", () => {
       screen.getByRole("textbox", { name: workbenchContent.brief.label }),
       brief,
     );
-    await user.selectOptions(
-      screen.getByRole("combobox", {
-        name: workbenchContent.configuration.strategyLabel,
-      }),
-      "fast",
-    );
+    await user.click(screen.getByRole("radio", { name: "Fast" }));
     await user.click(
       screen.getByRole("button", { name: workbenchContent.brief.runButton }),
     );
+    await screen.findByRole("alert");
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [
@@ -383,21 +539,99 @@ describe("AC10: submitting a run", () => {
       brief,
       strategy: "fast",
     });
+  });
+});
+
+describe("AC13: custom run payload", () => {
+  it("AC13: posts the base strategy plus the primary slot as the override pair", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubFetchResolving(failedFixture);
+
+    render(<WorkbenchPage />);
+
+    const brief = "Peak Ridge Roofing needs an intake workflow.";
+    await user.type(
+      screen.getByRole("textbox", { name: workbenchContent.brief.label }),
+      brief,
+    );
+    await user.click(screen.getByRole("radio", { name: "Custom" }));
+    await user.selectOptions(combobox("Primary provider"), "xai");
+    await user.selectOptions(combobox("Primary model"), "grok-4-fast");
+    await user.click(
+      screen.getByRole("button", { name: workbenchContent.brief.runButton }),
+    );
+    await screen.findByRole("alert");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(JSON.parse(String(init.body))).toEqual({
+      brief,
+      strategy: "balanced",
+      providerOverride: "xai",
+      modelOverride: "grok-4-fast",
+    });
+  });
+});
+
+describe("AC14: in-flight lockout", () => {
+  it("AC14: locks the radios and chain selects while running, then restores custom mode", async () => {
+    const user = userEvent.setup();
+    const deferred = deferredResponse();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => deferred.promise),
+    );
+
+    render(<WorkbenchPage />);
+
+    await user.type(
+      screen.getByRole("textbox", { name: workbenchContent.brief.label }),
+      "A brief.",
+    );
+    await user.click(screen.getByRole("radio", { name: "Custom" }));
+    await user.click(
+      screen.getByRole("button", { name: workbenchContent.brief.runButton }),
+    );
 
     expect(screen.getByRole("status")).toHaveTextContent(
       workbenchContent.status.running,
     );
-    expect(
-      screen.getByRole("button", { name: workbenchContent.brief.runButton }),
-    ).toBeDisabled();
-    expect(
-      screen.getByRole("combobox", {
-        name: workbenchContent.configuration.strategyLabel,
-      }),
-    ).toBeDisabled();
+    for (const name of STRATEGY_RADIO_NAMES) {
+      expect(screen.getByRole("radio", { name })).toBeDisabled();
+    }
+    expectChainDisabled(true);
 
     deferred.resolve(jsonResponse(failedFixture, 200));
     await screen.findByRole("alert");
+
+    for (const name of STRATEGY_RADIO_NAMES) {
+      expect(screen.getByRole("radio", { name })).toBeEnabled();
+    }
+    expectChainDisabled(false);
+  });
+
+  it("AC14: after a preset-mode run the radios re-enable while the chain stays disabled", async () => {
+    const user = userEvent.setup();
+    stubFetchResolving(failedFixture);
+
+    render(<WorkbenchPage />);
+
+    await user.type(
+      screen.getByRole("textbox", { name: workbenchContent.brief.label }),
+      "A brief.",
+    );
+    await user.click(
+      screen.getByRole("button", { name: workbenchContent.brief.runButton }),
+    );
+    await screen.findByRole("alert");
+
+    for (const name of STRATEGY_RADIO_NAMES) {
+      expect(screen.getByRole("radio", { name })).toBeEnabled();
+    }
+    expectChainDisabled(true);
   });
 });
 

@@ -2,12 +2,17 @@
 
 import { useReducer, useState } from "react";
 
-import type { AgentRunRequest, ModelStrategy } from "@repo/contracts";
+import type { AgentRunRequest } from "@repo/contracts";
 
 import { BriefForm } from "@/components/workbench/brief-form";
 import { ConfigPanel } from "@/components/workbench/config-panel";
 import { ResultTabs } from "@/components/workbench/result-tabs";
 import { WorkbenchHeader } from "@/components/workbench/workbench-header";
+import {
+  initialStrategySelection,
+  toRunConfig,
+} from "@/lib/provider-config";
+import type { StrategySelection } from "@/lib/provider-config";
 import { executeRun } from "@/lib/run-client";
 import {
   initialRunState,
@@ -19,14 +24,16 @@ import { workbenchContent } from "@/lib/workbench-content";
 export function Workbench() {
   const [state, dispatch] = useReducer(runReducer, initialRunState);
   const [brief, setBrief] = useState("");
-  const [strategy, setStrategy] = useState<ModelStrategy>("balanced");
+  const [selection, setSelection] = useState<StrategySelection>(
+    initialStrategySelection,
+  );
 
   const isRunning = state.phase === "running";
 
   const handleRun = async () => {
     dispatch({ type: "RUN_STARTED" });
 
-    const request: AgentRunRequest = { brief, strategy };
+    const request: AgentRunRequest = { brief, ...toRunConfig(selection) };
     dispatch(await executeRun(request));
   };
 
@@ -36,8 +43,8 @@ export function Workbench() {
 
       <div className="flex flex-1 flex-col lg:flex-row">
         <ConfigPanel
-          strategy={strategy}
-          onStrategyChange={setStrategy}
+          selection={selection}
+          onSelectionChange={setSelection}
           disabled={isRunning}
         />
 
