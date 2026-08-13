@@ -103,7 +103,7 @@ const ConsequentialActionSchema = z
   })
   .strict();
 
-export const CandidateActionSchema = z.discriminatedUnion("class", [
+export const CandidateActionSchema = z.union([
   AutonomousActionSchema,
   ConsequentialActionSchema,
 ]);

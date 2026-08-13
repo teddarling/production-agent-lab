@@ -85,6 +85,21 @@ const validComplexityOutput = {
   approvalCandidates: [],
 } as const;
 
+const valuesForJsonSchemaKeyword = (
+  value: unknown,
+  keyword: string,
+): unknown[] => {
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => valuesForJsonSchemaKeyword(item, keyword));
+  }
+  if (typeof value !== "object" || value === null) return [];
+
+  return Object.entries(value).flatMap(([key, child]) => [
+    ...(key === keyword ? [child] : []),
+    ...valuesForJsonSchemaKeyword(child, keyword),
+  ]);
+};
+
 describe("solution architect tools", () => {
   it("creates exactly four strict, non-approval Mastra tools", () => {
     const tools = createSolutionArchitectTools();
@@ -238,6 +253,104 @@ describe("solution architect tools", () => {
 
     expect("issues" in result && result.issues !== undefined).toBe(false);
   });
+
+  it.each([
+    ["inspect_integration_requirements", "candidateActions"],
+    ["estimate_automation_complexity", "steps"],
+  ] as const)(
+    "serializes the registered strict %s action union for provider compatibility",
+    async (toolId, actionField) => {
+      const tool = createSolutionArchitectTools()[toolId];
+      expect(tool.strict).toBe(true);
+
+      const providerSchema = (
+        tool.inputSchema as unknown as { toJSONSchema: () => unknown }
+      ).toJSONSchema();
+      expect(valuesForJsonSchemaKeyword(providerSchema, "oneOf")).toEqual([]);
+      const actionUnions = valuesForJsonSchemaKeyword(providerSchema, "anyOf");
+      expect(actionUnions).toHaveLength(1);
+      expect(actionUnions[0]).toEqual([
+        expect.objectContaining({
+          type: "object",
+          properties: expect.objectContaining({
+            class: expect.objectContaining({ const: "autonomous" }),
+            type: expect.objectContaining({
+              enum: ["research", "analyze", "draft"],
+            }),
+          }),
+          required: ["class", "type", "description"],
+          additionalProperties: false,
+        }),
+        expect.objectContaining({
+          type: "object",
+          properties: expect.objectContaining({
+            class: expect.objectContaining({ const: "consequential" }),
+            type: expect.objectContaining({ enum: PROPOSED_ACTION_TYPES }),
+          }),
+          required: ["class", "type", "description"],
+          additionalProperties: false,
+        }),
+      ]);
+
+      const wrapAction = (action: unknown): unknown =>
+        actionField === "candidateActions"
+          ? {
+              sourceSystem: "CRM",
+              targetSystem: "Runtime",
+              dataObjects: ["Lead"],
+              interaction: "write",
+              candidateActions: [action],
+            }
+          : {
+              trigger: "Lead changes state",
+              steps: [action],
+              integrationCount: 1,
+            };
+      for (const validAction of [
+        {
+          class: "autonomous",
+          type: "draft",
+          description: "Draft a message",
+        },
+        {
+          class: "consequential",
+          type: "send_sms",
+          description: "Send an approved message",
+        },
+      ]) {
+        const result = await validate(
+          tool.inputSchema,
+          wrapAction(validAction),
+        );
+        expect("issues" in result && result.issues !== undefined).toBe(false);
+      }
+      for (const invalidAction of [
+        {
+          class: "autonomous",
+          type: "send_sms",
+          description: "Wrong branch type",
+        },
+        {
+          class: "consequential",
+          type: "draft",
+          description: "Wrong branch type",
+        },
+        {
+          class: "autonomous",
+          type: "draft",
+          description: "Valid",
+          extra: true,
+        },
+        { type: "draft", description: "Missing discriminator" },
+      ]) {
+        const result = await validate(
+          tool.inputSchema,
+          wrapAction(invalidAction),
+        );
+        expect("issues" in result && result.issues !== undefined).toBe(true);
+      }
+    },
+  );
 });
 
 describe("capability research tools", () => {
