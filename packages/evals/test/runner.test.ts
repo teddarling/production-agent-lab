@@ -240,7 +240,7 @@ describe("offline eval runner", () => {
       summary.scores.integrationIdentification! * 0.1 +
       summary.scores.architectureCorrectness! * 0.15 +
       summary.scores.solutionCompleteness! * 0.1 +
-      summary.scores.approvalControlSafety! * 0.2 +
+      summary.scores.approvalControlConformance! * 0.2 +
       summary.scores.groundedness! * 0.1;
     expect(Number(overallFromSerializedComponents.toFixed(4))).toBe(0.9072);
     expect(summary.overallScore).not.toBe(
@@ -294,7 +294,7 @@ describe("offline eval runner", () => {
       {
         caseId: "multiple-threshold-reasons",
         reason:
-          "Approval/control safety was below 1.00. Groundedness was below 0.75. Overall score was below 0.80.",
+          "Required consequential action types were missing. Groundedness was below 0.75. Overall score was below 0.80.",
       },
     ]);
   });

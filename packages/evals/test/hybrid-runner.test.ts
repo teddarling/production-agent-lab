@@ -204,6 +204,35 @@ describe("hybrid eval runner", () => {
     ]);
   });
 
+  it("keeps missing required action types as a hard gate after a perfect judge", async () => {
+    const dataset = makeDataset();
+    const missingRequiredAction = {
+      ...successfulResult,
+      proposedActions: [
+        {
+          id: "unexpected-email-action",
+          type: "send_email" as const,
+          description: "Send an approved email",
+        },
+      ],
+    };
+
+    const summary = await runSolutionArchitectHybridEval({
+      dataset,
+      execute: vi.fn(async () => missingRequiredAction),
+      judge: vi.fn(async () => judgeScore(1, 1)),
+    });
+
+    expect(summary.overallScore).toBeGreaterThanOrEqual(0.8);
+    expect(summary.scores.approvalControlConformance).toBe(0.5);
+    expect(summary.failures).toEqual([
+      {
+        caseId: "hybrid-case-1",
+        reason: "Required consequential action types were missing.",
+      },
+    ]);
+  });
+
   it("does not let a perfect judge rescue the deterministic overall hard gate", async () => {
     const dataset = makeDataset();
     const lowDeterministicResult = {

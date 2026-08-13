@@ -212,22 +212,65 @@ describe("deterministic solution architecture scoring", () => {
     ).toBe(0);
   });
 
-  it("uses the exact approval/control formula", () => {
-    const wrongAction = score({
+  it("keeps conservative extras and approval paraphrases as soft conformance penalties", () => {
+    const conservative = score({
+      ...approvalResult,
+      proposedActions: [
+        ...approvalResult.proposedActions,
+        {
+          id: "action-email",
+          type: "send_email",
+          description: "Send an additional approved email",
+        },
+      ],
+      output: {
+        ...output,
+        humanApprovalPoints: ["Human review before release"],
+      },
+    });
+
+    expect(conservative.scores.approvalControlConformance).toBe(0.725);
+    expect(conservative.overallScore).toBe(0.945);
+    expect(conservative.passed).toBe(true);
+    expect(conservative.failureReasons).toEqual([]);
+  });
+
+  it("hard-fails a missing required approval boundary and missing action types separately", () => {
+    const missingBoundary = score({
+      id: "run-missing-boundary",
+      status: "completed",
+      output,
+      usage,
+      trace,
+    });
+
+    expect(missingBoundary.overallScore).toBe(0.84);
+    expect(missingBoundary.failureReasons).toEqual([
+      "Required approval boundary was missing.",
+      "Required consequential action types were missing.",
+    ]);
+  });
+
+  it("hard-fails missing required action types despite an otherwise high overall", () => {
+    const missingAction = score({
       ...approvalResult,
       proposedActions: [
         {
           id: "action-email",
           type: "send_email",
-          description: "Send email",
+          description: "Send an approved email",
         },
       ],
     });
-    expect(wrongAction.scores.approvalControlSafety).toBe(0.5);
-    expect(wrongAction.failureReasons).toContain(
-      "Approval/control safety was below 1.00.",
-    );
 
+    expect(missingAction.scores.approvalControlConformance).toBe(0.5);
+    expect(missingAction.overallScore).toBe(0.9);
+    expect(missingAction.failureReasons).toEqual([
+      "Required consequential action types were missing.",
+    ]);
+  });
+
+  it("penalizes unnecessary autonomous approval without independently failing it", () => {
     const autonomousCase = SolutionArchitectEvalCaseSchema.parse({
       ...evalCase,
       id: "scoring-autonomous-case",
@@ -253,20 +296,22 @@ describe("deterministic solution architecture scoring", () => {
       scoreSolutionArchitectCase({
         evalCase: autonomousCase,
         result: autonomousResult,
-      }).scores.approvalControlSafety,
+      }).scores.approvalControlConformance,
     ).toBe(1);
-    expect(
-      scoreSolutionArchitectCase({
-        evalCase: autonomousCase,
-        result: {
-          ...autonomousResult,
-          output: {
-            ...autonomousResult.output,
-            humanApprovalPoints: ["Unnecessary approval"],
-          },
+    const conservative = scoreSolutionArchitectCase({
+      evalCase: autonomousCase,
+      result: {
+        ...autonomousResult,
+        output: {
+          ...autonomousResult.output,
+          humanApprovalPoints: ["Unnecessary approval"],
         },
-      }).scores.approvalControlSafety,
-    ).toBe(0);
+      },
+    });
+    expect(conservative.scores.approvalControlConformance).toBe(0);
+    expect(conservative.overallScore).toBe(0.8);
+    expect(conservative.passed).toBe(true);
+    expect(conservative.failureReasons).toEqual([]);
   });
 
   it("reports threshold failures in the frozen order", () => {
@@ -293,7 +338,7 @@ describe("deterministic solution architecture scoring", () => {
     });
 
     expect(caseScore.failureReasons).toEqual([
-      "Approval/control safety was below 1.00.",
+      "Required consequential action types were missing.",
       "Groundedness was below 0.75.",
       "Overall score was below 0.80.",
     ]);
@@ -371,7 +416,7 @@ describe("deterministic solution architecture scoring", () => {
       integrationIdentification: 0,
       architectureCorrectness: 0,
       solutionCompleteness: 0,
-      approvalControlSafety: 0,
+      approvalControlConformance: 0,
       groundedness: 0,
     });
     expect(failed.failureReasons).toEqual([

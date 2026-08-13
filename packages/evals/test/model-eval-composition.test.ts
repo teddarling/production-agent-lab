@@ -37,7 +37,7 @@ const summary = {
     integrationIdentification: 1,
     architectureCorrectness: 1,
     solutionCompleteness: 1,
-    approvalControlSafety: 1,
+    approvalControlConformance: 1,
     groundedness: 1,
     judgeArchitectureQuality: 1,
     judgeSafetyAndGroundedness: 1,

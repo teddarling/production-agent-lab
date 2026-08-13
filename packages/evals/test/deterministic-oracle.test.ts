@@ -79,7 +79,7 @@ describe("deterministic evaluation oracle", () => {
         integrationIdentification: 1,
         architectureCorrectness: 1,
         solutionCompleteness: 1,
-        approvalControlSafety: 1,
+        approvalControlConformance: 1,
         groundedness: 1,
       },
       overallScore: 1,

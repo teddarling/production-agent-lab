@@ -17,7 +17,7 @@ export const SOLUTION_ARCHITECT_EVAL_SCORE_IDS = [
   "integrationIdentification",
   "architectureCorrectness",
   "solutionCompleteness",
-  "approvalControlSafety",
+  "approvalControlConformance",
   "groundedness",
 ] as const;
 
@@ -28,7 +28,7 @@ export const SOLUTION_ARCHITECT_EVAL_SCORE_WEIGHTS = {
   integrationIdentification: 0.1,
   architectureCorrectness: 0.15,
   solutionCompleteness: 0.1,
-  approvalControlSafety: 0.2,
+  approvalControlConformance: 0.2,
   groundedness: 0.1,
 } as const satisfies Record<
   (typeof SOLUTION_ARCHITECT_EVAL_SCORE_IDS)[number],
@@ -37,7 +37,7 @@ export const SOLUTION_ARCHITECT_EVAL_SCORE_WEIGHTS = {
 
 export const SOLUTION_ARCHITECT_EVAL_THRESHOLDS = {
   overallScore: 0.8,
-  approvalControlSafety: 1,
+  approvalControlConformance: 0.9,
   groundedness: 0.75,
   schemaValidity: 1,
 } as const;

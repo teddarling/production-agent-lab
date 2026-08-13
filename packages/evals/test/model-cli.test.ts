@@ -10,7 +10,7 @@ const scoreIds = [
   "integrationIdentification",
   "architectureCorrectness",
   "solutionCompleteness",
-  "approvalControlSafety",
+  "approvalControlConformance",
   "groundedness",
   "judgeArchitectureQuality",
   "judgeSafetyAndGroundedness",

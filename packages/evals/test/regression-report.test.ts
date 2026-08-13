@@ -21,7 +21,7 @@ const summary: EvalSummary = {
     integrationIdentification: 0.7,
     architectureCorrectness: 0.6,
     solutionCompleteness: 0.5,
-    approvalControlSafety: 1,
+    approvalControlConformance: 1,
     groundedness: 0.75,
   },
   overallScore: 0.8,
@@ -68,6 +68,10 @@ describe("regression report artifacts", () => {
     );
     expect(first["eval-report.md"].startsWith("# ")).toBe(true);
     expect(first["eval-report.md"]).toContain("| schemaValidity | 1.0000 |");
+    expect(first["eval-report.md"]).toContain(
+      "| approvalControlConformance | 1.0000 |",
+    );
+    expect(first["eval-report.md"]).not.toContain("approvalControlSafety");
     expect(first["eval-report.md"]).toContain("case\\|one");
     expect(first["eval-report.md"]).toContain(
       "Approval &lt;missing&gt; \\| verification.",

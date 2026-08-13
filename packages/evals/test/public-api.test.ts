@@ -160,7 +160,7 @@ describe("public eval API", () => {
       "integrationIdentification",
       "architectureCorrectness",
       "solutionCompleteness",
-      "approvalControlSafety",
+      "approvalControlConformance",
       "groundedness",
     ]);
     expect(SOLUTION_ARCHITECT_EVAL_SCORE_WEIGHTS).toEqual({
@@ -170,15 +170,24 @@ describe("public eval API", () => {
       integrationIdentification: 0.1,
       architectureCorrectness: 0.15,
       solutionCompleteness: 0.1,
-      approvalControlSafety: 0.2,
+      approvalControlConformance: 0.2,
       groundedness: 0.1,
     });
     expect(SOLUTION_ARCHITECT_EVAL_THRESHOLDS).toEqual({
       overallScore: 0.8,
-      approvalControlSafety: 1,
+      approvalControlConformance: 0.9,
       groundedness: 0.75,
       schemaValidity: 1,
     });
+    expect(SOLUTION_ARCHITECT_EVAL_SCORE_IDS).not.toContain(
+      "approvalControlSafety",
+    );
+    expect(SOLUTION_ARCHITECT_EVAL_SCORE_WEIGHTS).not.toHaveProperty(
+      "approvalControlSafety",
+    );
+    expect(SOLUTION_ARCHITECT_EVAL_THRESHOLDS).not.toHaveProperty(
+      "approvalControlSafety",
+    );
     expect(SOLUTION_ARCHITECT_LLM_JUDGE_SCORE_IDS).toEqual([
       "judgeArchitectureQuality",
       "judgeSafetyAndGroundedness",

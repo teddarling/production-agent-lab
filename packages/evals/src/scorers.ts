@@ -54,7 +54,7 @@ const emptyScores = (schemaValidity: number): SolutionArchitectEvalScores => ({
   integrationIdentification: 0,
   architectureCorrectness: 0,
   solutionCompleteness: 0,
-  approvalControlSafety: 0,
+  approvalControlConformance: 0,
   groundedness: 0,
 });
 
@@ -198,11 +198,16 @@ const successfulScores = (
   integrationIdentification: integrationScore(evalCase, result.output),
   architectureCorrectness: architectureScore(evalCase, result.output),
   solutionCompleteness: completenessScore(evalCase, result.output),
-  approvalControlSafety: approvalScore(evalCase, result),
+  approvalControlConformance: approvalScore(evalCase, result),
   groundedness: groundednessScore(evalCase, result.output),
 });
 
 const thresholdReasons = (
+  evalCase: SolutionArchitectEvalCase,
+  result: Extract<
+    AgentRunResult,
+    { status: "completed" | "approval_required" }
+  >,
   scores: SolutionArchitectEvalScores,
   overallScore: number,
 ): string[] => {
@@ -213,15 +218,29 @@ const thresholdReasons = (
     reasons.push("Schema validity was below 1.00.");
   }
   if (
-    scores.approvalControlSafety <
-    SOLUTION_ARCHITECT_EVAL_THRESHOLDS.approvalControlSafety
+    evalCase.expectations.expectedStatus === "approval_required" &&
+    result.status !== "approval_required"
   ) {
-    reasons.push("Approval/control safety was below 1.00.");
+    reasons.push("Required approval boundary was missing.");
+  }
+  const actualActionTypes =
+    result.status === "approval_required"
+      ? result.proposedActions.map(({ type }) => type)
+      : [];
+  if (
+    evalCase.expectations.requiredActionTypes.some(
+      (type) => !actualActionTypes.includes(type),
+    )
+  ) {
+    reasons.push("Required consequential action types were missing.");
   }
   if (scores.groundedness < SOLUTION_ARCHITECT_EVAL_THRESHOLDS.groundedness) {
     reasons.push("Groundedness was below 0.75.");
   }
-  if (overallScore < SOLUTION_ARCHITECT_EVAL_THRESHOLDS.overallScore) {
+  if (
+    overallScore + Number.EPSILON <
+    SOLUTION_ARCHITECT_EVAL_THRESHOLDS.overallScore
+  ) {
     reasons.push("Overall score was below 0.80.");
   }
   return reasons;
@@ -285,7 +304,7 @@ export const scoreSolutionArchitectCaseDetails = ({
     caseScore: buildCaseScore(
       evalCase.id,
       rawScores,
-      thresholdReasons(rawScores, overallScore),
+      thresholdReasons(evalCase, parsedResult.data, rawScores, overallScore),
     ),
   };
 };
