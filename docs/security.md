@@ -16,7 +16,8 @@ Keys follow one path, with no branches:
 2. **Held** in React component state only — browser memory, for the lifetime of the page.
 3. **Shaped** into the contract's `ProviderCredentials` at the moment a run is submitted. `toProviderCredentials` (`apps/web/lib/credentials.ts`) trims each value, drops blank entries, and returns `undefined` when nothing is configured so the request omits the field entirely.
 4. **Sent** once, in the `credentials` field of the `AgentRunRequest` POST body, over the same request as the brief.
-5. **Cleared** on page reload, by design. There is nothing to clear anywhere else.
+5. **Used** for that one request only: `apps/web/lib/runtime/live-adapter.ts` passes the validated request to the Mastra runner untouched, and `@repo/model-registry` uses the key solely to construct the provider client for the run. A request credential takes precedence over the corresponding server environment variable (`ANTHROPIC_API_KEY` and friends), which is the fallback for a locally configured machine.
+6. **Cleared** on page reload, by design. There is nothing to clear anywhere else.
 
 The drawer says this to the user in two places, and the code matches both:
 
@@ -38,7 +39,7 @@ The drawer says this to the user in two places, and the code matches both:
 
 `@repo/contracts` documents the rule at the boundary: `TraceEvent.data` must never contain credentials. Trace events carry provider and model identifiers, statuses, durations, and error codes — never secret material.
 
-The v0.1 stub adapter (`apps/web/lib/runtime/stub-adapter.ts`) neither reads nor echoes the brief or the request credentials; the only request-derived value it records is the selected strategy. The route handler does not log request bodies. Server-side logging of keys is prohibited, and the same rule applies to the runtime lane when it implements `RuntimeAdapter`.
+On the live path (`apps/web/lib/runtime/live-adapter.ts`), a key never appears in a `TraceEvent`, a response body, or a log: `@repo/model-registry` uses it only to construct the provider client, and the model events the runner emits carry the provider id, model id, and error code alone. The route handler does not log request bodies. When the runner malfunctions, the adapter fails with one fixed message, so neither the brief nor a credential can reach a `500` response.
 
 ## Error handling
 

@@ -173,6 +173,9 @@ describe("README.md", () => {
       "packages/demo-data",
       "packages/eslint-config",
       "packages/typescript-config",
+      "packages/mastra-runtime",
+      "packages/model-registry",
+      "packages/evals",
     ]) {
       expect(md).toContain(token);
     }
@@ -200,11 +203,44 @@ describe("README.md", () => {
     expect(md).toContain("browser memory");
   });
 
-  it("AC15 — Stub honesty", () => {
+  it("J-AC17(c) — the stub is gone from the README", () => {
     const md = readme();
 
-    expect(md).toContain(RUNTIME_NOT_INTEGRATED_CODE);
-    expect(md).toMatch(/stub/i);
+    expect(md).not.toContain(RUNTIME_NOT_INTEGRATED_CODE);
+    expect(md).not.toMatch(/stub/i);
+  });
+
+  it("J-AC17(a) — the capabilities table marks the live rows Live", () => {
+    const md = readme();
+
+    expect(md).toContain("| Capability | Status | Notes |");
+
+    for (const capability of [
+      "Multi-agent orchestration",
+      "Multi-provider routing",
+      "Model fallback",
+      "Structured outputs",
+      "Tool execution",
+      "Human approval",
+      "Tracing",
+    ]) {
+      expect(md).toMatch(new RegExp(`\\| ${capability}\\s*\\|\\s*Live\\b`));
+    }
+  });
+
+  it("J-AC17(b) — the README names the runtime packages and the live path", () => {
+    const md = readme();
+
+    for (const token of [
+      "@repo/mastra-runtime",
+      "@repo/model-registry",
+      "@repo/evals",
+      "NO_AVAILABLE_MODELS",
+      "Zod-first",
+      "ANTHROPIC_API_KEY",
+    ]) {
+      expect(md).toContain(token);
+    }
   });
 
   it("AC16 — Contract vocabulary", () => {

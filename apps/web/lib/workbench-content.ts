@@ -100,6 +100,13 @@ export interface WorkbenchContent {
     readonly clearAllButton: string;
     readonly doneButton: string;
   };
+  readonly approval: {
+    readonly regionLabel: string;
+    readonly heading: string;
+    readonly description: string;
+    readonly listLabel: string;
+    readonly integrationPrefix: string;
+  };
   readonly tabs: readonly WorkbenchTab[];
 }
 
@@ -199,6 +206,14 @@ export const workbenchContent: WorkbenchContent = {
     closeLabel: "Close settings",
     clearAllButton: "Clear all keys",
     doneButton: "Done",
+  },
+  approval: {
+    regionLabel: "Approval gate",
+    heading: "Awaiting approval",
+    description:
+      "This run paused at the approval gate. Nothing reaches an external system until these actions are approved.",
+    listLabel: "Proposed actions",
+    integrationPrefix: "via",
   },
   tabs: [
     {

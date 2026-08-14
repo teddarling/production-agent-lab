@@ -1,10 +1,10 @@
 /**
- * v0.1 runtime adapter.
+ * A `RuntimeAdapter` test double.
  *
- * The agent runtime is the other team's deliverable, so this build ships a
- * typed stub: requests are still validated end to end, and the caller receives
- * a well-formed failed `AgentRunResult` rather than an ad-hoc error. The stub
- * never reads, echoes, or records the brief or the request credentials.
+ * The live adapter owns the route now; this one stays as the deterministic
+ * stand-in for exercising the run pipeline without a runtime: the caller
+ * receives a well-formed failed `AgentRunResult` rather than an ad-hoc error,
+ * and it never reads, echoes, or records the brief or the request credentials.
  */
 import { Effect } from "effect";
 

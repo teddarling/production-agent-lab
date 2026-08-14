@@ -9,7 +9,7 @@
  * after the recorded human approved.
  */
 import type {
-  AgentRunResult,
+  CompletedAgentRunResult,
   SolutionArchitecture,
   TraceEvent,
   UsageSummary,
@@ -37,7 +37,7 @@ interface RecordedEvent {
   readonly node?: string;
   readonly label: string;
   readonly durationMs?: number;
-  readonly data?: unknown;
+  readonly data?: TraceEvent["data"];
 }
 
 const ANTHROPIC_SONNET = {
@@ -359,7 +359,7 @@ const output: SolutionArchitecture = {
   ],
 };
 
-const result: AgentRunResult = {
+const result: CompletedAgentRunResult = {
   id: "run-demo-roofing-001",
   status: "completed",
   output,
@@ -367,7 +367,12 @@ const result: AgentRunResult = {
   trace,
 };
 
-export const roofingDemoRun: RecordedRun = {
+/**
+ * `satisfies` rather than a `RecordedRun` annotation so the exported run keeps
+ * the narrower `CompletedAgentRunResult` result type: consumers of the
+ * recorded run never have to re-narrow a union that is statically known here.
+ */
+export const roofingDemoRun = {
   id: "roofing-intake-quoting",
   title: "Agency Solution Architect — Peak Ridge Roofing",
   brief:
@@ -397,4 +402,4 @@ export const roofingDemoRun: RecordedRun = {
       },
     ],
   },
-};
+} satisfies RecordedRun;

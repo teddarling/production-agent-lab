@@ -3,6 +3,7 @@ import type {
   TraceEvent,
   TraceEventType,
 } from "@repo/contracts";
+import { AgentRunResultSchema, EvalSummarySchema } from "@repo/contracts";
 import { describe, expect, it } from "vitest";
 
 import { recordedRuns, roofingDemoRun } from "./index";
@@ -25,11 +26,11 @@ const at = <T,>(items: ReadonlyArray<T>, index: number): T => {
 };
 
 const requireOutput = (): SolutionArchitecture => {
-  const output = roofingDemoRun.result.output;
-  if (output === undefined) {
-    throw new Error("roofingDemoRun.result.output is required");
+  const result = roofingDemoRun.result;
+  if (result.status !== "completed") {
+    throw new Error("roofingDemoRun.result must be a completed run");
   }
-  return output;
+  return result.output;
 };
 
 const trace: ReadonlyArray<TraceEvent> = roofingDemoRun.result.trace;
@@ -95,10 +96,14 @@ describe("AC1: the recorded run is exported and registered", () => {
 
 describe("AC4: the recorded AgentRunResult envelope", () => {
   it("AC4: is a completed run with output and no error", () => {
-    expect(roofingDemoRun.result.id).toBe("run-demo-roofing-001");
-    expect(roofingDemoRun.result.status).toBe("completed");
-    expect(roofingDemoRun.result.output).toBeDefined();
-    expect(roofingDemoRun.result.error).toBeUndefined();
+    const result = roofingDemoRun.result;
+
+    expect(result.id).toBe("run-demo-roofing-001");
+    expect(result.status).toBe("completed");
+    if (result.status !== "completed") return;
+
+    expect(result.output).toBeDefined();
+    expect("error" in result).toBe(false);
   });
 });
 
@@ -323,6 +328,20 @@ describe("AC9: the SolutionArchitecture output", () => {
       expect(phase.phase.length).toBeGreaterThan(0);
       expect(phase.deliverables.length).toBeGreaterThanOrEqual(2);
     }
+  });
+});
+
+describe("J-AC9: the recorded run satisfies the strict contract schemas", () => {
+  it("J-AC9: the result parses with AgentRunResultSchema as a completed run", () => {
+    const parsed = AgentRunResultSchema.parse(roofingDemoRun.result);
+
+    expect(parsed.status).toBe("completed");
+  });
+
+  it("J-AC9: the eval summary parses with EvalSummarySchema", () => {
+    expect(() =>
+      EvalSummarySchema.parse(roofingDemoRun.evalSummary),
+    ).not.toThrow();
   });
 });
 

@@ -1,7 +1,7 @@
+import { AgentRunResultSchema, EvalSummarySchema } from "@repo/contracts";
 import { roofingDemoRun } from "@repo/demo-data";
 import { describe, expect, it } from "vitest";
 
-import { agentRunResultSchema, evalSummarySchema } from "@/lib/schemas";
 import { workbenchContent } from "@/lib/workbench-content";
 
 /**
@@ -19,15 +19,15 @@ describe("AC2: the recorded brief is the workbench example brief", () => {
 });
 
 describe("AC3: the recorded run validates against the contract schemas", () => {
-  it("AC3: the result parses with agentRunResultSchema", () => {
-    expect(agentRunResultSchema.safeParse(roofingDemoRun.result).success).toBe(
+  it("AC3: the result parses with AgentRunResultSchema", () => {
+    expect(AgentRunResultSchema.safeParse(roofingDemoRun.result).success).toBe(
       true,
     );
   });
 
-  it("AC3: the eval summary parses with evalSummarySchema", () => {
+  it("AC3: the eval summary parses with EvalSummarySchema", () => {
     expect(
-      evalSummarySchema.safeParse(roofingDemoRun.evalSummary).success,
+      EvalSummarySchema.safeParse(roofingDemoRun.evalSummary).success,
     ).toBe(true);
   });
 });

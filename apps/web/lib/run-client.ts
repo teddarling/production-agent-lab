@@ -6,10 +6,10 @@
  * every outcome is a `RunCompletion` action for the run state machine.
  */
 import type { AgentRunRequest, AgentRunResult } from "@repo/contracts";
+import { AgentRunResultSchema } from "@repo/contracts";
 
 import { apiErrorEnvelopeSchema } from "@/lib/api-error";
 import type { RunFailure } from "@/lib/run-machine";
-import { agentRunResultSchema } from "@/lib/schemas";
 import { workbenchContent } from "@/lib/workbench-content";
 
 export type RunCompletion =
@@ -36,7 +36,7 @@ export async function executeRun(
     const body: unknown = await response.json();
 
     if (response.ok) {
-      const parsed = agentRunResultSchema.safeParse(body);
+      const parsed = AgentRunResultSchema.safeParse(body);
       return parsed.success
         ? { type: "RUN_RESOLVED", result: parsed.data }
         : errored(workbenchContent.errors.invalidResponse);

@@ -107,6 +107,23 @@ const isWorkflowNodeId = (node: string | undefined): node is WorkflowNodeId =>
   node !== undefined &&
   workflowNodeIds.includes(node as WorkflowNodeId);
 
+/**
+ * The live Mastra runner names two nodes differently from the topology; every
+ * other id matches. Unknown ids stay unmapped and are ignored.
+ */
+const nodeAliases: Readonly<Record<string, WorkflowNodeId>> = {
+  "intake-agent": "intake",
+  "solution-architect": "synthesis",
+};
+
+const resolveNodeId = (node: string | undefined): WorkflowNodeId | undefined => {
+  if (isWorkflowNodeId(node)) {
+    return node;
+  }
+
+  return node === undefined ? undefined : nodeAliases[node];
+};
+
 const initialStates = (): NodeStates =>
   Object.fromEntries(
     workflowNodeIds.map((id) => [id, { status: "waiting", fallbackCount: 0 }]),
@@ -130,7 +147,7 @@ export function deriveNodeStates(
   };
 
   for (const event of trace) {
-    const id = isWorkflowNodeId(event.node) ? event.node : undefined;
+    const id = resolveNodeId(event.node);
 
     switch (event.type) {
       case "agent.started":
@@ -144,9 +161,9 @@ export function deriveNodeStates(
         }
         break;
       case "approval.required":
-        if (id !== undefined) {
-          patch(id, { status: "approval" });
-        }
+        // The topology has exactly one gate, and the live runner tags this
+        // event with the workflow id rather than the node.
+        patch("approval", { status: "approval" });
         break;
       case "model.fallback":
         if (id !== undefined) {
@@ -166,10 +183,14 @@ export function deriveNodeStates(
           patch(id, { status: "failed" });
         }
         break;
+      // Ignored: none of these change a node's status. `model.error` in
+      // particular may still be rescued by a fallback — only `run.failed` is
+      // terminal.
       case "run.started":
       case "workflow.started":
       case "model.request":
       case "model.response":
+      case "model.error":
       case "tool.started":
       case "tool.completed":
         break;

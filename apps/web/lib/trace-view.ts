@@ -1,10 +1,10 @@
 /**
  * Pure derivation of display-ready trace rows from `TraceEvent[]`.
  *
- * No React, no IO. `TraceEvent.data` is `unknown` by contract, so the two
- * view-level payload shapes the trace viewer understands are parsed here with
- * local, tolerant Zod schemas — a malformed payload degrades the row, it never
- * throws.
+ * No React, no IO. `TraceEvent.data` is free-form JSON by contract, so the
+ * payload shapes the trace viewer understands — the recorded runs' and the
+ * live Mastra runner's — are parsed here with local, tolerant Zod unions: a
+ * malformed payload degrades the row, it never throws.
  */
 import type { TraceEvent, TraceEventType } from "@repo/contracts";
 import type { TraceRowTone } from "@repo/ui/components/trace-row";
@@ -15,12 +15,42 @@ import { workbenchContent } from "@/lib/workbench-content";
 
 const modelInfoSchema = z.object({ provider: z.string(), model: z.string() });
 
-const fallbackDataSchema = z.object({
+/** Recorded shape, plus the live runner's `{ providerId, modelId }` shape. */
+const modelChipSchema = z.union([
+  modelInfoSchema,
+  z
+    .object({ providerId: z.string(), modelId: z.string() })
+    .transform(({ providerId, modelId }) => ({
+      provider: providerId,
+      model: modelId,
+    })),
+]);
+
+const recordedFallbackSchema = z.object({
   from: modelInfoSchema,
   to: modelInfoSchema,
   reason: z.string().optional(),
   status: z.number().optional(),
 });
+
+const runnerFallbackSchema = z.object({
+  providerId: z.string(),
+  modelId: z.string(),
+  nextProviderId: z.string(),
+  nextModelId: z.string(),
+  errorCode: z.string().optional(),
+});
+
+const fallbackDataSchema = z.union([
+  recordedFallbackSchema,
+  runnerFallbackSchema,
+]);
+
+const MODEL_CHIP_EVENT_TYPES: ReadonlyArray<TraceEventType> = [
+  "model.request",
+  "model.response",
+  "model.error",
+];
 
 export interface TraceRowView {
   readonly id: string;
@@ -53,17 +83,18 @@ export function eventTone(type: TraceEventType): TraceRowTone {
       return "fallback";
     case "approval.required":
       return "approval";
+    case "model.error":
     case "run.failed":
       return "failure";
   }
 }
 
 const modelChip = (event: TraceEvent): string | undefined => {
-  if (event.type !== "model.request" && event.type !== "model.response") {
+  if (!MODEL_CHIP_EVENT_TYPES.includes(event.type)) {
     return undefined;
   }
 
-  const parsed = modelInfoSchema.safeParse(event.data);
+  const parsed = modelChipSchema.safeParse(event.data);
 
   return parsed.success
     ? `${parsed.data.provider} · ${parsed.data.model}`
@@ -81,16 +112,24 @@ const fallbackDetail = (event: TraceEvent): string | undefined => {
     return undefined;
   }
 
-  const { from, to, reason, status } = parsed.data;
-  const route = `${from.provider} ${from.model} → ${to.provider} ${to.model}`;
+  const data = parsed.data;
 
-  if (reason === undefined) {
-    return route;
+  if ("from" in data) {
+    const { from, to, reason, status } = data;
+    const route = `${from.provider} ${from.model} → ${to.provider} ${to.model}`;
+
+    if (reason === undefined) {
+      return route;
+    }
+
+    const cause = status === undefined ? reason : `${String(status)} ${reason}`;
+
+    return `${cause} · ${route}`;
   }
 
-  const cause = status === undefined ? reason : `${String(status)} ${reason}`;
+  const route = `${data.providerId} ${data.modelId} → ${data.nextProviderId} ${data.nextModelId}`;
 
-  return `${cause} · ${route}`;
+  return data.errorCode === undefined ? route : `${data.errorCode} · ${route}`;
 };
 
 /**

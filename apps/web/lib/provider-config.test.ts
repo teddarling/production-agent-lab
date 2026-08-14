@@ -1,4 +1,5 @@
 import type { ModelStrategy, ProviderId } from "@repo/contracts";
+import { AgentRunRequestSchema } from "@repo/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -21,7 +22,6 @@ import type {
   RoutingChain,
   StrategySelection,
 } from "@/lib/provider-config";
-import { agentRunRequestSchema } from "@/lib/schemas";
 
 /**
  * Milestone C — AC1–AC4: the typed provider configuration module.
@@ -351,7 +351,7 @@ describe("AC4: run-config mapping", () => {
     ];
 
     for (const selection of selections) {
-      const parsed = agentRunRequestSchema.safeParse({
+      const parsed = AgentRunRequestSchema.safeParse({
         brief: "x",
         ...toRunConfig(selection),
       });

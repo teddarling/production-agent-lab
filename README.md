@@ -13,23 +13,23 @@ There is no hosted deployment yet. The workbench is meant to be run locally — 
 Once it is running, press **Try Recorded Demo** on `/workbench`. That replays a complete recorded run of the Peak Ridge Roofing brief through every result surface (graph, trace, architecture, evals, JSON) with timed playback and no API key required. Bringing your own key is optional and only needed for live runs.
 
 > [!IMPORTANT]
-> The agent runtime is the other lane's deliverable. In v0.1 the live endpoint ships a **stub** adapter that returns a structured `runtime_not_integrated` failure, so the recorded demo is the executable story. See [Example workflow](#example-workflow).
+> **Run System** executes the Mastra workflow in `@repo/mastra-runtime` for real. With no key configured it returns a well-formed failed `AgentRunResult` with error code `NO_AVAILABLE_MODELS`; bring a key in the settings drawer (or set the server environment variables) for a full live run. See [Example workflow](#example-workflow).
 
 ## What this demonstrates
 
-| Capability                | In v0.1            | Notes                                                                                   |
-| ------------------------- | ------------------ | --------------------------------------------------------------------------------------- |
-| Multi-agent orchestration | UI + recorded data | Intake fans out to three specialist architects, then synthesis merges their work.       |
-| Multi-provider routing    | Live               | One typed request routes across five providers via `strategy` and overrides.            |
-| Model fallback            | Recorded data      | A rate-limited call falls back to the next configured model instead of failing the run. |
-| Structured outputs        | Live               | Every run carries a typed `SolutionArchitecture`, validated at the boundary with Zod.   |
-| Tool execution            | Recorded data      | Tool calls appear in the trace with inputs, outputs, and durations.                     |
-| Human approval            | UI + recorded data | Runs pause at an approval gate before results are final.                                |
-| Tracing                   | UI + recorded data | Every model call and fallback is a structured trace event with millisecond timestamps.  |
-| Automated evals           | UI + recorded data | Recorded datasets score output quality per metric.                                      |
-| Regression testing        | Recorded data      | Eval baselines and deltas catch quality regressions before they ship.                   |
+| Capability | Status | Notes |
+| --- | --- | --- |
+| Multi-agent orchestration | Live | Intake fans out to three specialist architects, then synthesis merges their work. |
+| Multi-provider routing | Live | One typed request routes across five providers via `strategy` and overrides. |
+| Model fallback | Live | A failing call falls back to the next configured model instead of failing the run. |
+| Structured outputs | Live | Every run carries a typed `SolutionArchitecture`, validated at the boundary with Zod. |
+| Tool execution | Live | Tool calls appear in the trace with inputs, outputs, and durations. |
+| Human approval | Live | Runs pause at an approval gate, and the proposed actions are listed before anything external happens. |
+| Tracing | Live | Every model call, error, and fallback is a structured trace event with millisecond timestamps. |
+| Automated evals | Recorded + CLI | The Evals tab renders the recorded summary from `packages/demo-data`; scoring runs offline via `@repo/evals`. |
+| Regression testing | CLI | Eval baselines and deltas from `@repo/evals` catch quality regressions before they ship. |
 
-"Live" means it works end to end today. "Recorded data" means the UI is complete and driven by the recorded run in `packages/demo-data`; the behaviour becomes live when the runtime lands behind the existing `RuntimeAdapter` seam.
+"Live" means the workbench does it end to end today against a real provider. Evals stay deliberately offline: `@repo/evals` scores datasets from the command line, and the workbench renders a recorded summary rather than scoring during a run.
 
 ## Architecture
 
@@ -60,7 +60,7 @@ The recorded run walks the Peak Ridge Roofing brief — a 45-person residential 
 4. **Synthesis** merges the three plans into one `SolutionArchitecture`.
 5. The **Approval Gate** pauses the run for the owner; it completes only after the recorded human approved.
 
-Pressing **Run System** against the live endpoint in v0.1 returns a well-formed failed `AgentRunResult` with error code `runtime_not_integrated` — by design, from the stub adapter in `apps/web/lib/runtime/stub-adapter.ts`. The request is still validated end to end; only execution is missing.
+Pressing **Run System** runs the same workflow live: `apps/web/lib/runtime/live-adapter.ts` hands the validated `AgentRunRequest` to `@repo/mastra-runtime`, which resolves the strategy chain through `@repo/model-registry` and executes it. With no key configured — none in the settings drawer and none in the server environment — the run comes back as a well-formed failed `AgentRunResult` with error code `NO_AVAILABLE_MODELS`, rendered like any other result. Add a key and the same press produces a live `SolutionArchitecture`.
 
 ## Evaluation results
 
@@ -106,7 +106,10 @@ The workflow ends at an Approval Gate rather than at a result. The contract mode
 ```text
 apps/web                     Next.js workbench — landing page, /workbench, /api/agent/run
 packages/ui                  @repo/ui — shared shadcn/Tailwind presentational components
-packages/contracts           @repo/contracts — typed contract, frozen, owned by the runtime lane
+packages/contracts           @repo/contracts — Zod-first contract, frozen, owned by the runtime lane
+packages/mastra-runtime      @repo/mastra-runtime — the Mastra solution-architect workflow (runtime lane)
+packages/model-registry      @repo/model-registry — providers, strategy chains, credential resolution (runtime lane)
+packages/evals               @repo/evals — offline eval datasets and scoring (runtime lane)
 packages/demo-data           @repo/demo-data — the recorded run and its eval summary
 packages/eslint-config       shared ESLint configuration
 packages/typescript-config   shared tsconfig bases
@@ -125,7 +128,9 @@ pnpm install
 pnpm dev
 ```
 
-The web app serves on `http://localhost:3000`. No environment variables and no database are required: provider API keys are entered in the UI (see [Security and BYOK](#security-and-byok)).
+The web app serves on `http://localhost:3000`. No environment variables and no database are required: provider API keys are entered in the UI (see [Security and BYOK](#security-and-byok)), which is the zero-config path.
+
+If you would rather keep a key on the server for local development, the runtime also reads `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `XAI_API_KEY`, and `OPENROUTER_API_KEY` from the environment. A key sent with the request wins over the environment for that provider.
 
 Quality gates — Turborepo fans each one out across the workspace:
 
@@ -146,7 +151,7 @@ Full key lifecycle, log hygiene, and an honest out-of-scope list: [docs/security
 
 ## Design decisions
 
-- **Types-only frozen contract.** `@repo/contracts` ships types, not runtime code. Zod mirrors live in `apps/web/lib/schemas.ts`, each declared `satisfies z.ZodType<ContractType>` so any drift from the frozen shapes fails typecheck instead of failing in production.
+- **A Zod-first frozen contract.** `@repo/contracts` exports the schemas, and the types are inferred from them. The app parses at its boundaries with those exact schemas — `AgentRunRequestSchema` on the way in, `AgentRunResultSchema` on the way out — so there is no local mirror to drift.
 - **Effect at the edges only.** The API route and its parsing pipeline use Effect with typed errors; the React tree stays idiomatic React. No Effect-wrapped components.
 - **A pure reducer for the run lifecycle.** `apps/web/lib/run-machine.ts` is a total reducer over a discriminated union, so run state is testable without a browser and cannot reach an undefined state.
 - **Copy lives in typed content modules.** `apps/web/lib/landing-content.ts` and `apps/web/lib/workbench-content.ts` are read by components, tests, and these documents, so the three cannot drift.
@@ -157,7 +162,7 @@ Decision records live in [docs/decisions/](docs/decisions/) — [0001-contracts-
 
 ## Roadmap
 
-- [ ] Integrate the Mastra runtime behind the existing `RuntimeAdapter` interface, replacing the `runtime_not_integrated` stub.
+- [x] Integrate the Mastra runtime behind the existing `RuntimeAdapter` interface — shipped: `apps/web/lib/runtime/live-adapter.ts` runs `@repo/mastra-runtime`.
 - [ ] Stream trace events during live runs instead of returning them with the completed result.
 - [ ] Add further recorded scenarios beyond the roofing brief.
 - [ ] Wire evals into CI on the runtime lane so deltas gate merges.

@@ -1,4 +1,5 @@
 import type { AgentRunRequest } from "@repo/contracts";
+import { AgentRunResultSchema } from "@repo/contracts";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -7,10 +8,10 @@ import {
   RUNTIME_NOT_INTEGRATED_MESSAGE,
   stubRuntimeAdapter,
 } from "@/lib/runtime/stub-adapter";
-import { agentRunResultSchema } from "@/lib/schemas";
 
 /**
- * Milestone B — AC16: the v0.1 stub runtime adapter.
+ * Milestone B — AC16: the stub runtime adapter, kept as a test double now that
+ * the live adapter owns the route. Its behavior is unchanged.
  */
 
 const request: AgentRunRequest = {
@@ -28,9 +29,8 @@ describe("AC16: stubRuntimeAdapter", () => {
   it("AC16: resolves a contract-valid failed AgentRunResult", async () => {
     const result = await Effect.runPromise(stubRuntimeAdapter.run(request));
 
-    expect(agentRunResultSchema.safeParse(result).success).toBe(true);
+    expect(AgentRunResultSchema.safeParse(result).success).toBe(true);
     expect(result.status).toBe("failed");
-    expect(result.output).toBeUndefined();
     expect(result.id.startsWith("run_")).toBe(true);
   });
 
@@ -59,6 +59,10 @@ describe("AC16: stubRuntimeAdapter", () => {
 
   it("AC16: carries the pinned runtime_not_integrated error", async () => {
     const result = await Effect.runPromise(stubRuntimeAdapter.run(request));
+
+    if (result.status !== "failed") {
+      throw new Error("the stub adapter must resolve a failed result");
+    }
 
     expect(result.error).toEqual({
       code: RUNTIME_NOT_INTEGRATED_CODE,

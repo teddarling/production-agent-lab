@@ -1,3 +1,4 @@
+import { ProviderCredentialsSchema } from "@repo/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,7 +10,6 @@ import {
 } from "@/lib/credentials";
 import type { CredentialsState } from "@/lib/credentials";
 import { PROVIDERS } from "@/lib/provider-config";
-import { providerCredentialsSchema } from "@/lib/schemas";
 
 /**
  * Milestone D — AC2–AC4: the pure credentials module.
@@ -208,7 +208,7 @@ describe("AC4: toProviderCredentials", () => {
     ]);
   });
 
-  it("AC4: every non-undefined result parses with providerCredentialsSchema", () => {
+  it("AC4: every non-undefined result parses with ProviderCredentialsSchema", () => {
     const states: ReadonlyArray<CredentialsState> = [
       { ...emptyCredentials, openai: "  sk-a  ", google: "g-key" },
       { ...emptyCredentials, anthropic: "sk-ant-test" },
@@ -224,7 +224,7 @@ describe("AC4: toProviderCredentials", () => {
     for (const state of states) {
       const credentials = toProviderCredentials(state);
       expect(credentials).toBeDefined();
-      expect(providerCredentialsSchema.safeParse(credentials).success).toBe(
+      expect(ProviderCredentialsSchema.safeParse(credentials).success).toBe(
         true,
       );
     }

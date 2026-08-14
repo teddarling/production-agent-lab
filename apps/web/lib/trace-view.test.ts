@@ -1,4 +1,5 @@
-import type { TraceEvent, TraceEventType } from "@repo/contracts";
+import type { JsonValue, TraceEvent, TraceEventType } from "@repo/contracts";
+import { TRACE_EVENT_TYPES } from "@repo/contracts";
 import { roofingDemoRun } from "@repo/demo-data";
 import { describe, expect, it } from "vitest";
 
@@ -29,11 +30,11 @@ const rowOf = (input: TraceEvent) => {
   return row;
 };
 
-const ANTHROPIC_OPUS = {
+const ANTHROPIC_OPUS: JsonValue = {
   provider: "anthropic",
   model: "claude-opus-4-5",
-} as const;
-const OPENAI_GPT = { provider: "openai", model: "gpt-5.1" } as const;
+};
+const OPENAI_GPT: JsonValue = { provider: "openai", model: "gpt-5.1" };
 
 // ---------------------------------------------------------------------------
 // AC4 — tone mapping
@@ -51,16 +52,40 @@ const TONE_CASES: ReadonlyArray<readonly [TraceEventType, string]> = [
   ["run.completed", "success"],
   ["model.fallback", "fallback"],
   ["approval.required", "approval"],
+  ["model.error", "failure"],
   ["run.failed", "failure"],
 ];
+
+const TONES = [
+  "neutral",
+  "success",
+  "fallback",
+  "approval",
+  "failure",
+] as const;
 
 describe("G-AC4: eventTone", () => {
   it.each(TONE_CASES)("G-AC4: maps %p to %p", (type, tone) => {
     expect(eventTone(type)).toBe(tone);
   });
 
-  it("G-AC4: covers all twelve trace event types", () => {
-    expect(TONE_CASES).toHaveLength(12);
+  it("G-AC4: covers every trace event type in the contract", () => {
+    expect(TONE_CASES.map(([type]) => type).sort()).toEqual(
+      [...TRACE_EVENT_TYPES].sort(),
+    );
+  });
+});
+
+describe("J-AC5: the tone map is total over the evolved event set", () => {
+  it.each([...TRACE_EVENT_TYPES])(
+    "J-AC5: %p maps to a known tone",
+    (type) => {
+      expect(TONES).toContain(eventTone(type));
+    },
+  );
+
+  it("J-AC5: model.error is a failure tone", () => {
+    expect(eventTone("model.error")).toBe("failure");
   });
 });
 
@@ -167,7 +192,7 @@ describe("G-AC7: durations", () => {
 // ---------------------------------------------------------------------------
 
 describe("G-AC8: fallback derivation", () => {
-  const fallback = (data: unknown): TraceEvent =>
+  const fallback = (data: JsonValue): TraceEvent =>
     event({
       type: "model.fallback",
       node: "automation-architect",
@@ -232,6 +257,93 @@ describe("G-AC8: fallback derivation", () => {
 
     expect(row.badge).toBeUndefined();
     expect(row.detail).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Milestone J — AC6, AC7: the live runner's payload shapes
+// ---------------------------------------------------------------------------
+
+describe("J-AC6: the model chip reads both payload shapes", () => {
+  it("J-AC6(a): a model.request with the recorded shape formats provider · model", () => {
+    const row = rowOf(
+      event({
+        type: "model.request",
+        data: { provider: "anthropic", model: "claude-opus-4-5" },
+      }),
+    );
+
+    expect(row.model).toBe("anthropic · claude-opus-4-5");
+  });
+
+  it("J-AC6(b): a model.error with the runner shape formats the same chip and reads as a failure", () => {
+    const row = rowOf(
+      event({
+        type: "model.error",
+        data: {
+          attempt: 1,
+          providerId: "anthropic",
+          modelId: "claude-opus-4-5",
+          selectionSource: "strategy",
+          errorCode: "AGENT_EXECUTION_FAILED",
+        },
+      }),
+    );
+
+    expect(row.model).toBe("anthropic · claude-opus-4-5");
+    expect(row.tone).toBe("failure");
+  });
+
+  it("J-AC6(c): a model.error with non-object data yields no chip and does not throw", () => {
+    const build = () => rowOf(event({ type: "model.error", data: "boom" }));
+
+    expect(build).not.toThrow();
+    expect(build().model).toBeUndefined();
+  });
+});
+
+describe("J-AC7: fallback rows for both payload shapes", () => {
+  it("J-AC7(a): the recorded shape still renders the badge and detail line", () => {
+    const row = rowOf(
+      event({
+        type: "model.fallback",
+        label: "Anthropic rate limited (429) — falling back to OpenAI gpt-5.1",
+        data: {
+          from: ANTHROPIC_OPUS,
+          to: OPENAI_GPT,
+          reason: "rate_limit",
+          status: 429,
+        },
+      }),
+    );
+
+    expect(row.badge).toBe("Fallback");
+    expect(row.detail).toBe(
+      "429 rate_limit · anthropic claude-opus-4-5 → openai gpt-5.1",
+    );
+  });
+
+  it("J-AC7(b): the runner shape renders the error code and the provider hop", () => {
+    const row = rowOf(
+      event({
+        type: "model.fallback",
+        label: "Falling back to the next configured model.",
+        data: {
+          attempt: 1,
+          providerId: "anthropic",
+          modelId: "claude-opus-4-5",
+          selectionSource: "strategy",
+          errorCode: "AGENT_EXECUTION_FAILED",
+          nextProviderId: "openai",
+          nextModelId: "gpt-5.1",
+        },
+      }),
+    );
+
+    expect(row.badge).toBe("Fallback");
+    expect(row.detail).toBe(
+      "AGENT_EXECUTION_FAILED · anthropic claude-opus-4-5 → openai gpt-5.1",
+    );
   });
 });
 

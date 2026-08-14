@@ -1,4 +1,10 @@
-import type { AgentRunResult } from "@repo/contracts";
+import type {
+  ApprovalRequiredAgentRunResult,
+  CompletedAgentRunResult,
+  FailedAgentRunResult,
+} from "@repo/contracts";
+import { AgentRunResultSchema } from "@repo/contracts";
+import { roofingDemoRun } from "@repo/demo-data";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +13,6 @@ import WorkbenchPage, { metadata } from "@/app/workbench/page";
 import { CREDENTIAL_FIELDS } from "@/lib/credentials";
 import { MODELS, PROVIDERS, STRATEGY_PRESETS } from "@/lib/provider-config";
 import type { RoutingChain } from "@/lib/provider-config";
-import { agentRunResultSchema } from "@/lib/schemas";
 import { workbenchContent } from "@/lib/workbench-content";
 
 /**
@@ -20,34 +25,59 @@ import { workbenchContent } from "@/lib/workbench-content";
  * behavior. Global `fetch` is stubbed for the run-flow criteria.
  */
 
-const STUB_ERROR_MESSAGE =
-  "The agent runtime is not integrated yet. Requests are validated end to end, but this build ships a stub adapter that cannot execute live runs.";
+const FAILURE_CODE = "ALL_MODELS_FAILED";
+const FAILURE_MESSAGE = "No configured model completed the run.";
 
-const makeResult = (
-  overrides: Partial<AgentRunResult> & Pick<AgentRunResult, "status">,
-): AgentRunResult => {
-  const result: AgentRunResult = {
-    id: "run_page_fixture",
-    usage: {
-      inputTokens: 0,
-      outputTokens: 0,
-      totalTokens: 0,
-      durationMs: 0,
-    },
-    trace: [],
-    ...overrides,
-  };
+const recordedResult = roofingDemoRun.result;
+if (recordedResult.status !== "completed") {
+  throw new Error("fixture: the recorded run must be completed");
+}
+const output = recordedResult.output;
 
-  expect(agentRunResultSchema.safeParse(result).success).toBe(true);
-  return result;
+const fixtureUsage = {
+  inputTokens: 0,
+  outputTokens: 0,
+  totalTokens: 0,
+  durationMs: 0,
 };
 
-const failedFixture = makeResult({
+const failedFixture: FailedAgentRunResult = {
+  id: "run_page_failed",
   status: "failed",
-  error: { code: "runtime_not_integrated", message: STUB_ERROR_MESSAGE },
-});
-const completedFixture = makeResult({ status: "completed" });
-const approvalFixture = makeResult({ status: "approval_required" });
+  usage: fixtureUsage,
+  trace: [],
+  error: { code: FAILURE_CODE, message: FAILURE_MESSAGE },
+};
+
+const completedFixture: CompletedAgentRunResult = {
+  id: "run_page_completed",
+  status: "completed",
+  output,
+  usage: fixtureUsage,
+  trace: [],
+};
+
+const approvalFixture: ApprovalRequiredAgentRunResult = {
+  id: "run_page_approval",
+  status: "approval_required",
+  output,
+  usage: fixtureUsage,
+  trace: [],
+  proposedActions: [
+    {
+      id: "act-1",
+      type: "send_sms",
+      description: "Send the customer a follow-up SMS with the estimate link.",
+      integration: "Twilio",
+    },
+  ],
+};
+
+for (const fixture of [failedFixture, completedFixture, approvalFixture]) {
+  if (!AgentRunResultSchema.safeParse(fixture).success) {
+    throw new Error("fixture: every run fixture must satisfy the contract");
+  }
+}
 
 const jsonResponse = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), {
@@ -653,8 +683,8 @@ describe("AC11: a failed run result", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(workbenchContent.errors.alertTitle);
-    expect(alert).toHaveTextContent("runtime_not_integrated");
-    expect(alert).toHaveTextContent(STUB_ERROR_MESSAGE);
+    expect(alert).toHaveTextContent(FAILURE_CODE);
+    expect(alert).toHaveTextContent(FAILURE_MESSAGE);
 
     expect(screen.getByRole("status")).toHaveTextContent(
       workbenchContent.status.failed,
@@ -740,8 +770,8 @@ describe("AC13: the JSON tab", () => {
     const panel = screen.getByRole("tabpanel", { name: "JSON" });
     const text = panel.textContent ?? "";
     expect(text).toContain(failedFixture.id);
-    expect(text).toContain("runtime_not_integrated");
-    expect(text).toContain(STUB_ERROR_MESSAGE);
+    expect(text).toContain(FAILURE_CODE);
+    expect(text).toContain(FAILURE_MESSAGE);
     expect(within(panel).queryByText("No run payload yet")).toBeNull();
   });
 });

@@ -42,10 +42,8 @@ describe("docs/architecture.md", () => {
 
     for (const token of [
       "POST /api/agent/run",
-      "agentRunRequestSchema",
       "RuntimeAdapter",
       "ApiErrorEnvelope",
-      "runtime_not_integrated",
       "Intake",
       "AI Architect",
       "Automation Architect",
@@ -70,8 +68,6 @@ describe("docs/architecture.md", () => {
       "UsageSummary",
       "ProviderCredentials",
       "@repo/contracts",
-      "apps/web/lib/schemas.ts",
-      "satisfies z.ZodType",
       "idle",
       "running",
       "completed",
@@ -85,6 +81,31 @@ describe("docs/architecture.md", () => {
       "security.md",
     ]) {
       expect(md).toContain(token);
+    }
+  });
+
+  it("J-AC18 — architecture.md describes the live runner and the Zod-first contract", () => {
+    const md = arch();
+
+    for (const token of [
+      "createSolutionArchitectRunner",
+      "@repo/mastra-runtime",
+      "@repo/model-registry",
+      "AgentRunRequestSchema",
+      "AgentRunResultSchema",
+      "model.error",
+      "Zod-first",
+      "live-adapter",
+    ]) {
+      expect(md).toContain(token);
+    }
+
+    for (const token of [
+      "runtime_not_integrated",
+      "apps/web/lib/schemas.ts",
+      "types-only",
+    ]) {
+      expect(md).not.toContain(token);
     }
   });
 });
@@ -123,5 +144,15 @@ describe("docs/security.md", () => {
     ]) {
       expect(md).toContain(token);
     }
+  });
+
+  it("J-AC19 — security.md describes the live credential path", () => {
+    const md = sec();
+
+    for (const token of ["live-adapter.ts", "@repo/model-registry"]) {
+      expect(md).toContain(token);
+    }
+
+    expect(md).not.toMatch(/stub/i);
   });
 });

@@ -8,6 +8,7 @@ import {
 } from "@repo/ui/components/status-pill";
 import { Textarea } from "@repo/ui/components/textarea";
 
+import { ProposedActionsPanel } from "@/components/workbench/proposed-actions";
 import type { RunState } from "@/lib/run-machine";
 import { workbenchContent } from "@/lib/workbench-content";
 
@@ -109,6 +110,10 @@ export function BriefForm({
             {state.error.message}
           </p>
         </div>
+      ) : null}
+
+      {state.phase === "approval" ? (
+        <ProposedActionsPanel actions={state.result.proposedActions} />
       ) : null}
     </section>
   );

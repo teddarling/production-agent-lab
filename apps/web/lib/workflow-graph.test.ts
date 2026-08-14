@@ -180,15 +180,15 @@ describe("AC7: run.failed", () => {
 });
 
 describe("AC8: unknown and missing nodes", () => {
+  // `approval.required` is deliberately absent: since Milestone J it always
+  // patches the single approval gate, whatever node the event carries.
   const noise: ReadonlyArray<TraceEvent> = [
     event("agent.started", "mystery"),
     event("agent.completed", "mystery", 1234),
     event("model.fallback", "mystery"),
-    event("approval.required", "mystery"),
     event("agent.started"),
     event("agent.completed", undefined, 4321),
     event("model.fallback"),
-    event("approval.required"),
   ];
 
   it("AC8: appending them to an empty trace neither throws nor changes state", () => {
@@ -202,5 +202,44 @@ describe("AC8: unknown and missing nodes", () => {
     expect(deriveNodeStates([...prefix, ...noise])).toEqual(
       deriveNodeStates(prefix),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Milestone J — AC8: live traces from the Mastra runner
+// ---------------------------------------------------------------------------
+
+describe("J-AC8: derivation over live-runner traces", () => {
+  it("J-AC8(a): model.error never changes a running node's status", () => {
+    const withNode = deriveNodeStates([
+      event("agent.started", "ai-architect"),
+      event("model.error", "ai-architect"),
+    ]);
+    const withoutNode = deriveNodeStates([
+      event("agent.started", "ai-architect"),
+      event("model.error"),
+    ]);
+
+    expect(withNode["ai-architect"].status).toBe("running");
+    expect(withoutNode["ai-architect"].status).toBe("running");
+  });
+
+  it("J-AC8(b): the runner's node ids resolve through the alias map", () => {
+    const states = deriveNodeStates([
+      event("agent.started", "intake-agent"),
+      event("agent.completed", "solution-architect", 5267),
+    ]);
+
+    expect(states["intake"].status).toBe("running");
+    expect(states["synthesis"].status).toBe("completed");
+    expect(states["synthesis"].durationMs).toBe(5267);
+  });
+
+  it("J-AC8(c): approval.required on the workflow node marks the approval gate", () => {
+    const states = deriveNodeStates([
+      event("approval.required", "solution-architect-workflow"),
+    ]);
+
+    expect(states["approval"].status).toBe("approval");
   });
 });

@@ -1,7 +1,13 @@
-import type { AgentRunResult } from "@repo/contracts";
+import type {
+  ApprovalRequiredAgentRunResult,
+  CompletedAgentRunResult,
+  FailedAgentRunResult,
+  ProposedAction,
+} from "@repo/contracts";
+import { AgentRunResultSchema } from "@repo/contracts";
+import { roofingDemoRun } from "@repo/demo-data";
 import { describe, expect, it } from "vitest";
 
-import { agentRunResultSchema } from "@/lib/schemas";
 import {
   initialRunState,
   runReducer,
@@ -12,34 +18,72 @@ import { workbenchContent } from "@/lib/workbench-content";
 
 /**
  * Milestone B — AC15: the pure client run state machine.
+ *
+ * Milestone J — AC4: the state union is narrowed to the contract's members, so
+ * `approval` carries `proposedActions` and `failed` carries a required `error`
+ * with no casts.
  */
 
-const makeResult = (
-  overrides: Partial<AgentRunResult> & Pick<AgentRunResult, "status">,
-): AgentRunResult => {
-  const result: AgentRunResult = {
-    id: "run_fixture",
-    usage: {
-      inputTokens: 0,
-      outputTokens: 0,
-      totalTokens: 0,
-      durationMs: 0,
-    },
-    trace: [],
-    ...overrides,
-  };
+const recorded = roofingDemoRun.result;
+if (recorded.status !== "completed") {
+  throw new Error("fixture: the recorded run must be completed");
+}
+const output = recorded.output;
 
-  expect(agentRunResultSchema.safeParse(result).success).toBe(true);
-  return result;
+const usage = {
+  inputTokens: 0,
+  outputTokens: 0,
+  totalTokens: 0,
+  durationMs: 0,
 };
 
-const completedResult = makeResult({ status: "completed" });
-const approvalResult = makeResult({ status: "approval_required" });
-const failedResult = makeResult({
+const proposedActions: ProposedAction[] = [
+  {
+    id: "act-1",
+    type: "send_sms",
+    description: "Send the customer a follow-up SMS with the estimate link.",
+    integration: "Twilio",
+  },
+  {
+    id: "act-2",
+    type: "change_crm_opportunity",
+    description: "Move the JobNimbus opportunity to Estimate Sent.",
+  },
+];
+
+const completedResult: CompletedAgentRunResult = {
+  id: "run_fixture_completed",
+  status: "completed",
+  output,
+  usage,
+  trace: [],
+};
+
+const approvalResult: ApprovalRequiredAgentRunResult = {
+  id: "run_fixture_approval",
+  status: "approval_required",
+  output,
+  usage,
+  trace: [],
+  proposedActions,
+};
+
+const failedResult: FailedAgentRunResult = {
+  id: "run_fixture_failed",
   status: "failed",
-  error: { code: "runtime_not_integrated", message: "Stubbed." },
-});
-const failedResultWithoutError = makeResult({ status: "failed" });
+  usage,
+  trace: [],
+  error: {
+    code: "ALL_MODELS_FAILED",
+    message: "No configured model completed the run.",
+  },
+};
+
+for (const fixture of [completedResult, approvalResult, failedResult]) {
+  if (!AgentRunResultSchema.safeParse(fixture).success) {
+    throw new Error("fixture: every run fixture must satisfy the contract");
+  }
+}
 
 const nonRunningStates: readonly RunState[] = [
   { phase: "idle" },
@@ -48,7 +92,7 @@ const nonRunningStates: readonly RunState[] = [
   {
     phase: "failed",
     result: failedResult,
-    error: { code: "runtime_not_integrated", message: "Stubbed." },
+    error: failedResult.error,
   },
 ];
 
@@ -105,18 +149,6 @@ describe("AC15: RUN_RESOLVED from running", () => {
     });
   });
 
-  it("AC15: a failed result without an error falls back to the pinned unknown error", () => {
-    expect(
-      runReducer(
-        { phase: "running" },
-        { type: "RUN_RESOLVED", result: failedResultWithoutError },
-      ),
-    ).toEqual({
-      phase: "failed",
-      result: failedResultWithoutError,
-      error: workbenchContent.errors.unknown,
-    });
-  });
 });
 
 describe("AC15: RUN_ERRORED from running", () => {
@@ -188,7 +220,7 @@ describe("AC15: selectLatestResult", () => {
       selectLatestResult({
         phase: "failed",
         result: failedResult,
-        error: { code: "runtime_not_integrated", message: "Stubbed." },
+        error: failedResult.error,
       }),
     ).toBe(failedResult);
   });
@@ -202,5 +234,32 @@ describe("AC15: selectLatestResult", () => {
         error: workbenchContent.errors.network,
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("J-AC4: the narrowed run state union", () => {
+  it("J-AC4(a): the approval phase exposes proposedActions without a cast", () => {
+    const next = runReducer(
+      { phase: "running" },
+      { type: "RUN_RESOLVED", result: approvalResult },
+    );
+
+    expect(next.phase).toBe("approval");
+    if (next.phase !== "approval") return;
+
+    expect(next.result.proposedActions).toEqual(proposedActions);
+  });
+
+  it("J-AC4(b): a failed result carries its contract error and stays selectable", () => {
+    const next = runReducer(
+      { phase: "running" },
+      { type: "RUN_RESOLVED", result: failedResult },
+    );
+
+    expect(next.phase).toBe("failed");
+    if (next.phase !== "failed") return;
+
+    expect(next.error).toEqual(failedResult.error);
+    expect(selectLatestResult(next)?.id).toBe(failedResult.id);
   });
 });

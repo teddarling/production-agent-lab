@@ -4,9 +4,12 @@
  * No React, no IO: a total reducer over a discriminated union, so the run
  * lifecycle is testable in isolation and cannot reach an undefined state.
  */
-import type { AgentRunResult } from "@repo/contracts";
-
-import { workbenchContent } from "@/lib/workbench-content";
+import type {
+  AgentRunResult,
+  ApprovalRequiredAgentRunResult,
+  CompletedAgentRunResult,
+  FailedAgentRunResult,
+} from "@repo/contracts";
 
 export interface RunFailure {
   code: string;
@@ -16,9 +19,9 @@ export interface RunFailure {
 export type RunState =
   | { phase: "idle" }
   | { phase: "running" }
-  | { phase: "completed"; result: AgentRunResult }
-  | { phase: "approval"; result: AgentRunResult }
-  | { phase: "failed"; result?: AgentRunResult; error: RunFailure };
+  | { phase: "completed"; result: CompletedAgentRunResult }
+  | { phase: "approval"; result: ApprovalRequiredAgentRunResult }
+  | { phase: "failed"; result?: FailedAgentRunResult; error: RunFailure };
 
 export type RunAction =
   | { type: "RUN_STARTED" }
@@ -34,11 +37,7 @@ const resolveRun = (result: AgentRunResult): RunState => {
     case "approval_required":
       return { phase: "approval", result };
     case "failed":
-      return {
-        phase: "failed",
-        result,
-        error: result.error ?? workbenchContent.errors.unknown,
-      };
+      return { phase: "failed", result, error: result.error };
   }
 };
 

@@ -1,13 +1,22 @@
-import type { AgentRunRequest, AgentRunResult } from "@repo/contracts";
+import type {
+  AgentRunRequest,
+  AgentRunResult,
+  ApprovalRequiredAgentRunResult,
+  ProposedAction,
+} from "@repo/contracts";
+import { AgentRunResultSchema } from "@repo/contracts";
+import { roofingDemoRun } from "@repo/demo-data";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { executeRun } from "@/lib/run-client";
-import { agentRunResultSchema } from "@/lib/schemas";
 import { workbenchContent } from "@/lib/workbench-content";
 
 /**
  * Milestone B — AC14: the client boundary. `executeRun` never throws; it
  * always resolves to a RunCompletion action.
+ *
+ * Milestone J — AC3: the 200 body is parsed with `AgentRunResultSchema` from
+ * `@repo/contracts`, so the strict discriminated union decides the outcome.
  */
 
 const request: AgentRunRequest = {
@@ -26,9 +35,43 @@ const resultFixture: AgentRunResult = {
   },
   trace: [],
   error: {
-    code: "runtime_not_integrated",
-    message: "Stubbed adapter.",
+    code: "ALL_MODELS_FAILED",
+    message: "No configured model completed the run.",
   },
+};
+
+const recorded = roofingDemoRun.result;
+if (recorded.status !== "completed") {
+  throw new Error("fixture: the recorded run must be completed");
+}
+const output = recorded.output;
+
+const proposedActions: ProposedAction[] = [
+  {
+    id: "act-1",
+    type: "send_sms",
+    description: "Send the customer a follow-up SMS with the estimate link.",
+    integration: "Twilio",
+  },
+  {
+    id: "act-2",
+    type: "change_crm_opportunity",
+    description: "Move the JobNimbus opportunity to Estimate Sent.",
+  },
+];
+
+const approvalFixture: ApprovalRequiredAgentRunResult = {
+  id: "run-appr-1",
+  status: "approval_required",
+  output,
+  usage: {
+    inputTokens: 10,
+    outputTokens: 5,
+    totalTokens: 15,
+    durationMs: 100,
+  },
+  trace: [],
+  proposedActions,
 };
 
 const jsonResponse = (body: unknown, status: number): Response =>
@@ -43,7 +86,7 @@ afterEach(() => {
 
 describe("AC14: executeRun", () => {
   it("AC14: the fixture is contract-valid", () => {
-    expect(agentRunResultSchema.safeParse(resultFixture).success).toBe(true);
+    expect(AgentRunResultSchema.safeParse(resultFixture).success).toBe(true);
   });
 
   it("AC14(a): a 200 with a schema-valid AgentRunResult resolves RUN_RESOLVED with the parsed result", async () => {
@@ -153,5 +196,55 @@ describe("AC14: executeRun", () => {
       "application/json",
     );
     expect(JSON.parse(String(init.body))).toEqual(request);
+  });
+});
+
+describe("J-AC3: the 200 body is parsed with the contract schema", () => {
+  it("J-AC3(a): a completed result without output is rejected as invalid_response", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse(
+          {
+            id: "run-missing-output",
+            status: "completed",
+            usage: {
+              inputTokens: 10,
+              outputTokens: 5,
+              totalTokens: 15,
+              durationMs: 100,
+            },
+            trace: [],
+          },
+          200,
+        ),
+      ),
+    );
+
+    const completion = await executeRun(request);
+
+    expect(completion).toEqual({
+      type: "RUN_ERRORED",
+      error: workbenchContent.errors.invalidResponse,
+    });
+  });
+
+  it("J-AC3(b): a strict-valid approval_required result resolves with its proposedActions", async () => {
+    expect(AgentRunResultSchema.safeParse(approvalFixture).success).toBe(true);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse(approvalFixture, 200)),
+    );
+
+    const completion = await executeRun(request);
+
+    expect(completion.type).toBe("RUN_RESOLVED");
+    if (completion.type !== "RUN_RESOLVED") return;
+
+    expect(completion.result.status).toBe("approval_required");
+    if (completion.result.status !== "approval_required") return;
+
+    expect(completion.result.proposedActions).toEqual(proposedActions);
   });
 });

@@ -6,9 +6,9 @@
 import { Data, Effect } from "effect";
 
 import type { AgentRunRequest, AgentRunResult } from "@repo/contracts";
+import { AgentRunRequestSchema } from "@repo/contracts";
 
 import type { RuntimeAdapter, RuntimeError } from "@/lib/runtime/adapter";
-import { agentRunRequestSchema } from "@/lib/schemas";
 
 export class InvalidRequestError extends Data.TaggedError(
   "InvalidRequestError",
@@ -23,7 +23,7 @@ export const INVALID_REQUEST_MESSAGE =
 export const decodeAgentRunRequest = (
   body: unknown,
 ): Effect.Effect<AgentRunRequest, InvalidRequestError> => {
-  const parsed = agentRunRequestSchema.safeParse(body);
+  const parsed = AgentRunRequestSchema.safeParse(body);
 
   if (parsed.success) {
     return Effect.succeed(parsed.data);
