@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "//": "Resolution-only config read by Next (see next.config.js). The runtime-lane packages (@repo/contracts, @repo/model-registry, @repo/mastra-runtime) are published as TypeScript source whose internal imports carry NodeNext '.js' specifiers. Turbopack only maps '*.js' requests onto '*.ts' files when the project tsconfig declares NodeNext resolution, so the bundler reads this file. Type checking still uses ./tsconfig.json via `pnpm check-types`.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext"
+  }
+}
