@@ -23,6 +23,11 @@ export type SolutionArchitectLlmJudge = (input: {
   readonly result: CompletedAgentRunResult | ApprovalRequiredAgentRunResult;
 }) => Promise<SolutionArchitectLlmJudgeScore>;
 
+const judgeOutputTokenBudget = (model: LanguageModel): number =>
+  typeof model !== "string" && model.provider === "anthropic.messages"
+    ? 8_000
+    : 1_000;
+
 export const createSolutionArchitectLlmJudge =
   ({
     model,
@@ -37,7 +42,7 @@ export const createSolutionArchitectLlmJudge =
         result,
       }),
       output: Output.object({ schema: SolutionArchitectLlmJudgeScoreSchema }),
-      maxOutputTokens: 1_000,
+      maxOutputTokens: judgeOutputTokenBudget(model),
       maxRetries: 0,
     });
 

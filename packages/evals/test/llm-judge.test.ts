@@ -150,10 +150,42 @@ describe("solution architect LLM judge", () => {
     expect(prompt).toContain(result.output.executiveSummary);
     expect(prompt).toContain("judgeArchitectureQuality");
     expect(prompt).toContain("judgeSafetyAndGroundedness");
-    expect(call.maxOutputTokens).toBeGreaterThan(0);
-    expect(call.maxOutputTokens).toBeLessThanOrEqual(1_000);
+    expect(call.maxOutputTokens).toBe(1_000);
     expect(call.tools).toBeUndefined();
     expect(call.toolChoice).toBeUndefined();
+  });
+
+  it("allows Anthropic judges enough output tokens for default thinking and structured JSON", async () => {
+    const model = new MockLanguageModelV3({
+      provider: "anthropic.messages",
+      modelId: "claude-opus-5",
+      doGenerate: async () => modelResult(score),
+    });
+    const judge = createSolutionArchitectLlmJudge({ model });
+
+    await expect(
+      judge({
+        evalCase: {
+          id: "anthropic-judge-case",
+          business: "roofing",
+          brief: "Evaluate this architecture.",
+          expectations: {
+            expectedStatus: "completed",
+            requirementConcepts: [],
+            integrationConcepts: [],
+            architectureConcepts: [],
+            requiredOutputSections: [],
+            requiredActionTypes: [],
+            approvalConcepts: [],
+            uncertaintyConcepts: [],
+          },
+        },
+        result,
+      }),
+    ).resolves.toEqual(score);
+
+    expect(model.doGenerateCalls).toHaveLength(1);
+    expect(model.doGenerateCalls[0]?.maxOutputTokens).toBe(8_000);
   });
 
   it("does not retry a rejecting judge provider", async () => {
