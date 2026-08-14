@@ -1,0 +1,33 @@
+{
+  "name": "@repo/model-registry",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.110",
+    "@ai-sdk/google": "^3.0.108",
+    "@ai-sdk/openai": "^3.0.96",
+    "@ai-sdk/xai": "^3.0.119",
+    "@openrouter/ai-sdk-provider": "^2.10.0",
+    "@repo/contracts": "workspace:*",
+    "ai": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "^22.15.3",
+    "eslint": "^9.39.1",
+    "typescript": "5.9.2",
+    "vitest": "catalog:"
+  }
+}

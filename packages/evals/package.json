@@ -1,0 +1,33 @@
+{
+  "name": "@repo/evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "eval:check": "tsx src/cli/check-regression.ts",
+    "eval:deterministic": "tsx src/cli/run-deterministic-eval.ts",
+    "eval:model": "tsx src/cli/run-model-eval.ts",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@repo/contracts": "workspace:*",
+    "@repo/mastra-runtime": "workspace:*",
+    "@repo/model-registry": "workspace:*",
+    "ai": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "eslint": "^9.39.1",
+    "tsx": "^4.22.5",
+    "typescript": "5.9.2",
+    "vitest": "catalog:"
+  }
+}
