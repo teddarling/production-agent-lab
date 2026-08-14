@@ -20,12 +20,20 @@ This lane must NOT create or modify the runtime lane's packages:
 ## Global constraints (apply to every milestone)
 
 - **Contracts**: all runtime-facing data crosses the boundary as the types in
-  `@repo/contracts` (`AgentRunRequest`, `AgentRunResult`, `TraceEvent`,
-  `SolutionArchitecture`, `EvalSummary`, …). That package is FROZEN and owned
-  by the runtime team — never modify it. Validate external/untyped input with
-  the Zod schemas in `apps/web/lib/schemas.ts` (each is
-  `satisfies z.ZodType<ContractType>`). Never invent parallel shapes for data
-  the contract already models.
+  `@repo/contracts`. Since the runtime lane landed, that package is
+  **Zod-first**: it exports schemas (`AgentRunRequestSchema`,
+  `AgentRunResultSchema`, `TraceEventSchema`, `EvalSummarySchema`, …) and the
+  types are `z.infer` of them; `AgentRunResult` is a discriminated union on
+  `status` (completed requires `output`; approval_required requires `output` +
+  `proposedActions`; failed requires `error`), objects are `.strict()`, and
+  `TraceEventType` includes `model.error`. Import schemas directly from
+  `@repo/contracts` for boundary validation — the old local mirror
+  (`apps/web/lib/schemas.ts`) is retired. Local Zod schemas are only for
+  app-local shapes the contract does not model (the API error envelope,
+  tolerant readers for `TraceEvent.data` payloads). The package is FROZEN and
+  owned by the runtime team — never modify it or any other runtime-lane
+  package (`model-registry`, `mastra-runtime`, `evals`, `.github/`); consuming
+  them as dependencies is the intended integration.
 - **Functional TypeScript**: prefer pure functions, discriminated unions,
   exhaustive switches, and immutable data. Use **Effect** (`effect` package)
   for effectful boundaries — the API route handler, data loading, parsing
@@ -148,6 +156,37 @@ marketing fluff. Contains:
   security/BYOK, design decisions, roadmap. Installation comes after the
   portfolio story.
 - `docs/architecture.md` and `docs/security.md` written to match reality.
+
+### J — Live runtime integration
+
+The runtime lane merged: `@repo/mastra-runtime` (Mastra solution-architect
+runtime with a `createSolutionArchitectRunner` facade returning
+`Promise<AgentRunResult>`), `@repo/model-registry` (AI SDK providers,
+strategy chains, BYOK credentials via a `ProviderEnvironment`), and
+`@repo/evals`. Contracts evolved as described in Global constraints. Scope:
+
+- Adopt the evolved contract everywhere it typechecks red today: retire
+  `apps/web/lib/schemas.ts` in favor of `@repo/contracts` schema imports
+  (keep the app-local API error envelope), fix discriminated-union narrowing
+  (run machine selectors, result tabs, eval view, run client, JSON tab),
+  handle the new `model.error` trace event type in the trace-viewer tone map
+  and graph derivation, and make `@repo/demo-data`'s recorded run satisfy the
+  strict `AgentRunResultSchema` (parse it in tests as proof).
+- Wire the real runtime behind the existing `RuntimeAdapter` seam: a new
+  adapter in `apps/web/lib/runtime/` that builds the runner from
+  `@repo/mastra-runtime` and executes the validated `AgentRunRequest`
+  (BYOK request credentials pass through; server env vars work via the
+  runner's environment option). The route keeps its Effect pipeline and error
+  envelope; the stub adapter remains only as a test double. Read the runtime
+  package source to bind its actual exports — do not modify it; if something
+  in it blocks integration, report the blocker instead of patching their lane.
+- `approval_required` results now carry typed `proposedActions` — surface
+  them minimally in the existing approval UI state (list of action type +
+  description), no new approval workflow beyond that.
+- Update README + docs to the new truth: live path is real now (capabilities
+  table "Live" column, stub language removed/reworded), package map gains the
+  three runtime packages, architecture.md request lifecycle reflects the
+  runner, contracts described as Zod-first.
 
 ## Team process (how each milestone is built)
 
